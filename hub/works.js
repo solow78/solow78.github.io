@@ -161,6 +161,21 @@
       "date": "2026-11-26",
       "order": 11,
       "note": ""
+    },
+    {
+      "id": "monster-nest",
+      "title": "몬스터 둥지",
+      "label": "MONSTER NEST",
+      "category": "game",
+      "summary": "알을 깨워 몬스터를 모으고 합성·조합으로 키워 둥지를 지키는 랜덤 디펜스.",
+      "tags": [
+        "랜덤 디펜스",
+        "모바일"
+      ],
+      "url": "../monster-nest/index.html",
+      "date": "2026-12-01",
+      "order": 12,
+      "note": ""
     }
   ];
   if (typeof module !== 'undefined' && module.exports) module.exports = { HUB_SITE, HUB_WORKS };

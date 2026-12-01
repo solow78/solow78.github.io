@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>몬스터 둥지 — Monster Nest</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="assets.js" defer></script>
+  <script src="game-data.js" defer></script>
+  <script src="units.js" defer></script>
+  <script src="meta.js" defer></script>
+  <script src="game-core.js" defer></script>
+  <script src="audio.js" defer></script>
+  <script src="render.js" defer></script>
+  <script src="ui.js" defer></script>
+</head>
+<body>
+  <div id="app" data-screen="title">
+    <!-- 누락 파일 에러 화면 -->
+    <section id="screen-error" class="screen overlay-screen hidden" role="alert">
+      <div class="panel-card error-card">
+        <div class="card-crest">!</div>
+        <h1 class="serif-title">파일을 불러올 수 없습니다</h1>
+        <p id="error-message" class="error-desc"></p>
+        <p class="muted-note">모든 스크립트 파일이 <code>index.html</code>과 같은 폴더에 있는지 확인해 주세요.</p>
+        <button id="btn-error-reload" class="btn btn-primary" type="button">다시 불러오기</button>
+      </div>
+    </section>
+
+    <!-- 타이틀 화면 -->
+    <section id="screen-title" class="screen overlay-screen">
+      <div class="title-backdrop" aria-hidden="true"></div>
+      <div class="panel-card title-card">
+        <p class="eyebrow">밤의 숲 변방 수비전</p>
+        <h1 class="serif-title main-logo">몬스터 둥지</h1>
+        <p class="subtitle">알을 깨워 무리를 막고, 셋을 합쳐 신화를 세워라.</p>
+
+        <div class="title-stats">
+          <div class="stat-pill">
+            <span class="stat-label">최고 기록</span>
+            <strong id="title-best-waves" class="num">0웨이브</strong>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">보유 별가루</span>
+            <strong id="title-dust" class="num accent-dust">0</strong>
+          </div>
+        </div>
+
+        <div class="title-actions">
+          <button id="btn-start-game" class="btn btn-primary btn-lg" type="button">수비 시작</button>
+          <button id="btn-open-shop" class="btn btn-secondary btn-lg" type="button">둥지 강화</button>
+        </div>
+
+        <div class="title-footer-row">
+          <button id="btn-title-mute" class="btn btn-ghost btn-sm" type="button" aria-label="음소거 전환">소리 켜짐</button>
+        </div>
+
+        <div class="controls-guide">
+          <div class="guide-title">조작 안내</div>
+          <ul class="guide-list">
+            <li><strong>PC</strong>: 클릭 선택 · 드래그/클릭 자리 바꾸기 · Space 소환 · M 합성 · X 판매 · G/U/R 창 · F 배속 · Esc 일시정지</li>
+            <li><strong>터치</strong>: 칸 탭 선택 · 다른 칸 탭 자리 바꾸기 · 하단 버튼으로 소환·합성·강화</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 둥지 강화 상점 화면 -->
+    <section id="screen-shop" class="screen overlay-screen hidden">
+      <div class="panel-card shop-card">
+        <header class="card-header">
+          <div>
+            <p class="eyebrow">판 밖 영구 성장</p>
+            <h2 class="serif-title">둥지 강화</h2>
+          </div>
+          <div class="shop-dust-box">
+            <span class="stat-label">별가루</span>
+            <strong id="shop-dust" class="num accent-dust">0</strong>
+          </div>
+        </header>
+
+        <div id="shop-list" class="shop-grid"></div>
+
+        <footer class="card-footer">
+          <button id="btn-shop-back" class="btn btn-secondary" type="button">타이틀로</button>
+          <button id="btn-shop-start" class="btn btn-primary" type="button">바로 수비 시작</button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- 게임 플레이 화면 -->
+    <section id="screen-play" class="screen play-screen hidden">
+      <!-- 상단 HUD -->
+      <header id="hud" class="hud-bar">
+        <div class="hud-group hud-wave-group">
+          <div class="hud-chip">
+            <span class="hud-label">웨이브</span>
+            <strong id="hud-wave" class="num">0/40</strong>
+          </div>
+          <div class="hud-chip hud-timer-chip">
+            <span id="hud-timer-label" class="hud-label">다음</span>
+            <strong id="hud-timer" class="num">6s</strong>
+          </div>
+        </div>
+
+        <div class="hud-enemy-wrap" id="hud-enemy-wrap" title="길 위의 적 수 / 한도">
+          <div class="hud-enemy-top">
+            <span class="hud-label">무리</span>
+            <strong id="hud-enemies" class="num">0/100</strong>
+          </div>
+          <div class="meter-track">
+            <div id="hud-enemy-fill" class="meter-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-group hud-res-group">
+          <div class="hud-chip chip-gold">
+            <span class="res-dot dot-gold" aria-hidden="true"></span>
+            <span class="hud-label">골드</span>
+            <strong id="hud-gold" class="num">0</strong>
+          </div>
+          <div class="hud-chip chip-stones">
+            <span class="res-dot dot-stone" aria-hidden="true"></span>
+            <span class="hud-label">행운석</span>
+            <strong id="hud-stones" class="num">0</strong>
+          </div>
+        </div>
+
+        <div class="hud-group hud-tool-group">
+          <button id="btn-speed" class="btn btn-tool" type="button" title="배속 전환 (F)">1×</button>
+          <button id="btn-mute" class="btn btn-tool" type="button" title="음소거 전환" aria-label="음소거 전환">음</button>
+          <button id="btn-pause" class="btn btn-tool" type="button" title="일시정지 (Esc/P)" aria-label="일시정지">II</button>
+        </div>
+      </header>
+
+      <!-- 보스 체력/제한시간 바 (캔버스 밖 독립 행) -->
+      <div id="boss-bar" class="boss-bar hidden">
+        <div class="boss-bar-head">
+          <div class="boss-title-wrap">
+            <span class="boss-tag">보스</span>
+            <strong id="boss-name" class="serif-title"></strong>
+            <span id="boss-state-badge" class="boss-state-badge hidden"></span>
+          </div>
+          <span id="boss-timer-text" class="num boss-timer-text">60s</span>
+        </div>
+        <div class="boss-bars-row">
+          <div class="boss-hp-track">
+            <div id="boss-hp-fill" class="boss-hp-fill"></div>
+            <span id="boss-hp-text" class="boss-hp-text num"></span>
+          </div>
+          <div class="boss-time-track">
+            <div id="boss-time-fill" class="boss-time-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 메인 작업 영역 (가로: 캔버스 좌 + 패널 우 / 세로: 캔버스 상 + 패널 하) -->
+      <div id="play-main" class="play-main">
+        <div id="stage-wrap" class="stage-wrap">
+          <canvas id="game-canvas"></canvas>
+
+          <!-- 배너 (보스 등장, 엘리트, 달아남 등) -->
+          <div id="event-banner" class="event-banner hidden" aria-live="polite">
+            <div id="banner-sub" class="banner-sub"></div>
+            <div id="banner-title" class="banner-title serif-title"></div>
+          </div>
+
+          <!-- 토스트 알림 (실패 사유 등) -->
+          <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+        </div>
+
+        <!-- 조작 패널 -->
+        <aside id="control-panel" class="control-panel">
+          <!-- 선택 몬스터 정보 창 / 대기 요약 -->
+          <div id="inspector-box" class="inspector-box">
+            <div id="inspector-empty" class="inspector-empty">
+              <div class="inspector-empty-title">칸을 눌러 몬스터 확인</div>
+              <div id="next-wave-info" class="next-wave-info">다음 웨이브 준비 중…</div>
+              <div class="inspector-tip">선택 후 다른 칸을 누르면 자리 바꾸기</div>
+            </div>
+
+            <div id="inspector-unit" class="inspector-unit hidden">
+              <div class="unit-head">
+                <div class="unit-identity">
+                  <span id="unit-badge" class="unit-tier-badge">일반</span>
+                  <strong id="unit-name" class="unit-name serif-title"></strong>
+                  <span id="unit-role" class="unit-role"></span>
+                </div>
+                <button id="btn-deselect" class="btn-icon-close" type="button" aria-label="선택 해제">×</button>
+              </div>
+              <div class="unit-body-scroll">
+                <p id="unit-desc" class="unit-desc"></p>
+                <div id="unit-stats" class="unit-stats-grid"></div>
+              </div>
+              <div class="unit-actions">
+                <button id="btn-merge" class="btn btn-action-merge" type="button">합성 (1/3)</button>
+                <button id="btn-sell" class="btn btn-action-sell" type="button">판매 +10G</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 창 열기 버튼 3종 -->
+          <div class="panel-tabs">
+            <button id="btn-open-gamble" class="btn btn-panel-tab" type="button">
+              <span class="tab-label">도박</span>
+              <span class="tab-key">G</span>
+            </button>
+            <button id="btn-open-upgrade" class="btn btn-panel-tab" type="button">
+              <span class="tab-label">강화</span>
+              <span class="tab-key">U</span>
+            </button>
+            <button id="btn-open-mythic" class="btn btn-panel-tab" type="button">
+              <span class="tab-label">조합표</span>
+              <span class="tab-key">R</span>
+              <span id="mythic-ready-badge" class="tab-badge hidden">0</span>
+            </button>
+          </div>
+
+          <!-- 소환 버튼 (세로 화면에서 엄지가 닿는 최하단에 크게) -->
+          <div class="summon-wrap">
+            <button id="btn-summon" class="btn btn-summon" type="button">
+              <span class="summon-main-row">
+                <span class="summon-title serif-title">알 소환</span>
+                <span id="summon-cost" class="summon-cost num">20G</span>
+              </span>
+              <span id="summon-sub" class="summon-sub">Space · 빈 칸에 무작위 몬스터</span>
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 모달 배경 -->
+      <div id="modal-backdrop" class="modal-backdrop hidden">
+        <!-- 도박 창 -->
+        <div id="modal-gamble" class="panel-card modal-card hidden" role="dialog" aria-modal="true" aria-labelledby="gamble-title" tabindex="-1">
+          <header class="modal-header">
+            <div>
+              <h2 id="gamble-title" class="serif-title">행운석 도박</h2>
+              <p class="modal-sub">행운석을 걸고 높은 등급 몬스터를 노린다.</p>
+            </div>
+            <button class="btn-icon-close modal-close" type="button" aria-label="닫기">×</button>
+          </header>
+          <div id="gamble-options" class="gamble-list"></div>
+          <div id="gamble-feedback" class="gamble-feedback hidden"></div>
+        </div>
+
+        <!-- 강화 창 -->
+        <div id="modal-upgrade" class="panel-card modal-card hidden" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" tabindex="-1">
+          <header class="modal-header">
+            <div>
+              <h2 id="upgrade-title" class="serif-title">전투 강화</h2>
+              <p class="modal-sub">이번 판 동안 적용되는 공격력과 소환 확률을 높인다.</p>
+            </div>
+            <button class="btn-icon-close modal-close" type="button" aria-label="닫기">×</button>
+          </header>
+          <div id="upgrade-list" class="upgrade-list"></div>
+        </div>
+
+        <!-- 신화 조합표 창 -->
+        <div id="modal-mythic" class="panel-card modal-card hidden" role="dialog" aria-modal="true" aria-labelledby="mythic-title" tabindex="-1">
+          <header class="modal-header">
+            <div>
+              <h2 id="mythic-title" class="serif-title">신화 조합표</h2>
+              <p class="modal-sub">재료 셋이 판에 모이면 전설 자리에 신화가 깨어난다.</p>
+            </div>
+            <button class="btn-icon-close modal-close" type="button" aria-label="닫기">×</button>
+          </header>
+          <div id="mythic-list" class="mythic-list"></div>
+        </div>
+
+        <!-- 일시정지 창 -->
+        <div id="modal-pause" class="panel-card modal-card pause-card hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title" tabindex="-1">
+          <header class="modal-header">
+            <h2 id="pause-title" class="serif-title">일시정지</h2>
+          </header>
+          <p class="pause-note">안개 무리가 잠시 멈춰 서 있다.</p>
+          <div class="pause-actions">
+            <button id="btn-resume" class="btn btn-primary btn-lg" type="button">계속하기</button>
+            <button id="btn-pause-mute" class="btn btn-secondary" type="button">소리 켜짐</button>
+            <button id="btn-pause-title" class="btn btn-danger-ghost" type="button">타이틀로 나가기</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 결과 화면 -->
+    <section id="screen-result" class="screen overlay-screen hidden">
+      <div class="panel-card result-card">
+        <p id="result-eyebrow" class="eyebrow"></p>
+        <h2 id="result-title" class="serif-title result-heading"></h2>
+        <p id="result-flavor" class="result-flavor"></p>
+
+        <div class="result-reward-box">
+          <span class="stat-label">획득한 별가루</span>
+          <strong id="result-reward" class="num accent-dust">+0</strong>
+        </div>
+
+        <div class="result-grid">
+          <div class="result-cell">
+            <span class="stat-label">버틴 웨이브</span>
+            <strong id="res-waves" class="num">0 / 40</strong>
+          </div>
+          <div class="result-cell">
+            <span class="stat-label">처치한 무리</span>
+            <strong id="res-kills" class="num">0</strong>
+          </div>
+          <div class="result-cell">
+            <span class="stat-label">쓰러뜨린 보스</span>
+            <strong id="res-bosses" class="num">0</strong>
+          </div>
+          <div class="result-cell">
+            <span class="stat-label">도박 성적</span>
+            <strong id="res-gamble" class="num">0/0</strong>
+          </div>
+        </div>
+
+        <div class="result-list-row">
+          <span class="stat-label">완성한 신화</span>
+          <div id="res-mythics" class="result-tags">없음</div>
+        </div>
+        <div class="result-list-row">
+          <span class="stat-label">처치 보스 목록</span>
+          <div id="res-boss-names" class="result-tags">없음</div>
+        </div>
+
+        <footer class="card-footer">
+          <button id="btn-result-title" class="btn btn-secondary" type="button">타이틀로</button>
+          <button id="btn-result-retry" class="btn btn-primary" type="button">다시 하기</button>
+        </footer>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

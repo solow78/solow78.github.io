@@ -1,0 +1,56 @@
+// 몬스터 둥지 — 에셋 목록 (팀장 관리). 없는 키는 빼 둔다. 파일이 없어도 게임은 도형·글자로 돌아간다.
+// 몬스터·적·보스 그림(unit.* / enemy.* / boss.*)은 codex가 그린 assets/art/*.png.
+// 배경음악(bgm, bgm_boss)은 사용자가 Suno로 만든 assets/bgm.mp3·assets/bgm_boss.mp3 (기획자 검증 때 연결, 12-01).
+window.MN_ASSETS = {
+  images: {
+    ground: 'assets/ground.jpg',
+    nest: 'assets/nest.jpg',
+    'unit.wolf': 'assets/art/unit_wolf.png',
+    'unit.boar': 'assets/art/unit_boar.png',
+    'unit.firefly': 'assets/art/unit_firefly.png',
+    'unit.turtle': 'assets/art/unit_turtle.png',
+    'unit.lynx': 'assets/art/unit_lynx.png',
+    'unit.golem': 'assets/art/unit_golem.png',
+    'unit.harpy': 'assets/art/unit_harpy.png',
+    'unit.toad': 'assets/art/unit_toad.png',
+    'unit.griffin': 'assets/art/unit_griffin.png',
+    'unit.minotaur': 'assets/art/unit_minotaur.png',
+    'unit.naga': 'assets/art/unit_naga.png',
+    'unit.treant': 'assets/art/unit_treant.png',
+    'unit.phoenix': 'assets/art/unit_phoenix.png',
+    'unit.hydra': 'assets/art/unit_hydra.png',
+    'unit.manticore': 'assets/art/unit_manticore.png',
+    'unit.elder_dragon': 'assets/art/unit_elder_dragon.png',
+    'unit.kraken': 'assets/art/unit_kraken.png',
+    'unit.behemoth': 'assets/art/unit_behemoth.png',
+    'unit.world_spirit': 'assets/art/unit_world_spirit.png',
+    'enemy.hound': 'assets/art/enemy_hound.png',
+    'enemy.bat': 'assets/art/enemy_bat.png',
+    'enemy.beetle': 'assets/art/enemy_beetle.png',
+    'enemy.troll': 'assets/art/enemy_troll.png',
+    'boss.boss_ogre': 'assets/art/boss_boss_ogre.png',
+    'boss.boss_scorpion': 'assets/art/boss_boss_scorpion.png',
+    'boss.boss_basilisk': 'assets/art/boss_boss_basilisk.png',
+    'boss.boss_drake': 'assets/art/boss_boss_drake.png'
+  },
+  sounds: {
+    bgm: 'assets/bgm.mp3',
+    bgm_boss: 'assets/bgm_boss.mp3',
+    summon: 'assets/sfx/summon.ogg',
+    egg_crack: 'assets/sfx/egg_crack.ogg',
+    merge: 'assets/sfx/merge.ogg',
+    mythic: 'assets/sfx/mythic.ogg',
+    gamble_win: 'assets/sfx/gamble_win.ogg',
+    gamble_lose: 'assets/sfx/gamble_lose.ogg',
+    upgrade: 'assets/sfx/upgrade.ogg',
+    sell: 'assets/sfx/sell.ogg',
+    hit: 'assets/sfx/hit.ogg',
+    crit: 'assets/sfx/crit.ogg',
+    kill: 'assets/sfx/kill.ogg',
+    wave: 'assets/sfx/wave.ogg',
+    boss: 'assets/sfx/boss.ogg',
+    danger: 'assets/sfx/danger.ogg',
+    won: 'assets/sfx/won.ogg',
+    lost: 'assets/sfx/lost.ogg'
+  }
+};
