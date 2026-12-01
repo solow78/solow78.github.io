@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; font-src 'self' file:; img-src 'self' file: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>나의 AI 작업실</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+  <a class="skip-link" href="#works">작품 목록으로 바로 가기</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a id="site-title" class="site-title" href="#top">나의 AI 작업실</a>
+      <nav class="site-nav" aria-label="주요 메뉴">
+        <a id="nav-works" class="nav-link" href="#works">작품 모음</a>
+        <a id="nav-about" class="nav-link" href="#about">만드는 법</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-heading" class="hero-title">
+            <span id="hero-line1">필요한 건</span>
+            <span id="hero-line2">직접 만들어 씁니다.</span>
+          </h1>
+          <p id="hero-text" class="hero-text">업무에서 막히던 일, 공부하고 싶던 것, 해 보고 싶던 게임을 작은 웹앱으로 만들어 모았어요. 기획은 제가 하고, 코드는 AI 팀이 함께 씁니다.</p>
+          <div class="hero-actions">
+            <a id="hero-cta" class="hero-cta" href="#works">작품 보러 가기</a>
+          </div>
+        </div>
+        <ul id="hero-stats" class="hero-stats" aria-label="분류별 작품 수"></ul>
+      </div>
+    </section>
+
+    <section id="works" class="works-section" aria-labelledby="works-heading">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="works-heading" class="section-title">작품 모음</h2>
+          <p id="result-count" class="result-count" aria-live="polite"></p>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-controls">
+            <div class="search-field">
+              <label class="sr-only" for="search">작품 검색</label>
+              <span class="search-icon" aria-hidden="true"></span>
+              <input id="search" class="search-input" type="search" placeholder="이름·태그로 찾기 (초성도 돼요)" autocomplete="off">
+              <kbd class="search-shortcut" aria-hidden="true">/</kbd>
+            </div>
+            <div class="sort-field">
+              <label class="sr-only" for="sort">정렬 기준</label>
+              <select id="sort" class="sort-select" aria-label="정렬 기준"></select>
+            </div>
+          </div>
+
+          <div id="filters" class="filters" role="group" aria-label="분류 필터"></div>
+        </div>
+
+        <ul id="work-list" class="work-list"></ul>
+
+        <div id="empty" class="empty-state" hidden>
+          <p id="empty-text" class="empty-text"></p>
+          <button id="empty-reset" class="empty-reset" type="button">검색 지우기</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="about-section" aria-labelledby="about-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="about-title" class="section-title">이렇게 만들어요</h2>
+        </div>
+        <ol id="about-steps" class="about-steps"></ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p id="site-footer" class="footer-text">© 2026 나의 AI 작업실 · 도구 · 게임 · 웹툰</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="works.js" defer></script>
+  <script src="engine.js" defer></script>
+  <script src="ui.js" defer></script>
+</body>
+</html>

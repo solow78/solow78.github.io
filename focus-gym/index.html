@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>집중 훈련장</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="focus-engine.js" defer></script>
+  <script src="ui.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand-row">
+        <h1 class="app-title">집중 훈련장</h1>
+        <span id="header-today" class="today-badge"></span>
+      </div>
+      <nav class="tab-bar" role="tablist" aria-label="주요 메뉴">
+        <button id="tab-btn-train" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-train" data-tab="train">훈련</button>
+        <button id="tab-btn-focus" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-focus" data-tab="focus">집중</button>
+        <button id="tab-btn-records" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-records" data-tab="records">기록</button>
+        <button id="tab-btn-settings" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-settings" data-tab="settings">설정</button>
+      </nav>
+    </header>
+
+    <div id="fatal-banner" class="banner banner-error" role="alert" hidden></div>
+    <div id="storage-banner" class="banner banner-warn" role="status" hidden></div>
+    <div id="toast-banner" class="banner banner-info" role="status" aria-live="polite" hidden></div>
+
+    <main id="app-main" class="app-main">
+      <!-- 1. 훈련 탭 -->
+      <section id="panel-train" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-train">
+        <div id="train-menu">
+          <div class="section-head">
+            <h2 class="section-title">오늘의 집중 연습</h2>
+            <p class="section-sub">짧은 훈련으로 집중 리듬을 만들어 보세요.</p>
+          </div>
+
+          <div class="card-grid">
+            <article class="card train-card">
+              <div class="train-card-head">
+                <h3 class="card-title">슐테 표</h3>
+                <span id="card-schulte-meta" class="pill">5×5</span>
+              </div>
+              <p class="card-desc">1부터 순서대로 숫자를 빠르게 찾으며 시야 집중을 연습합니다.</p>
+              <dl class="mini-stats">
+                <div>
+                  <dt>오늘 최고</dt>
+                  <dd id="card-schulte-today">-</dd>
+                </div>
+                <div>
+                  <dt>개인 최고</dt>
+                  <dd id="card-schulte-best">-</dd>
+                </div>
+              </dl>
+              <button id="start-schulte-btn" class="btn btn-primary btn-full" type="button">시작</button>
+            </article>
+
+            <article class="card train-card">
+              <div class="train-card-head">
+                <h3 class="card-title">스트룹</h3>
+                <span id="card-stroop-meta" class="pill">24문항</span>
+              </div>
+              <p class="card-desc">글자 뜻이 아닌 칠해진 글자색을 고르며 주의 전환을 연습합니다.</p>
+              <dl class="mini-stats">
+                <div>
+                  <dt>오늘 최고</dt>
+                  <dd id="card-stroop-today">-</dd>
+                </div>
+                <div>
+                  <dt>개인 최고</dt>
+                  <dd id="card-stroop-best">-</dd>
+                </div>
+              </dl>
+              <button id="start-stroop-btn" class="btn btn-primary btn-full" type="button">시작</button>
+            </article>
+
+            <article class="card train-card">
+              <div class="train-card-head">
+                <h3 class="card-title">N-back</h3>
+                <span id="card-nback-meta" class="pill">N = 2</span>
+              </div>
+              <p class="card-desc">N개 전 글자와 같은지 기억하며 작업 기억 집중을 연습합니다.</p>
+              <dl class="mini-stats">
+                <div>
+                  <dt>오늘 최고</dt>
+                  <dd id="card-nback-today">-</dd>
+                </div>
+                <div>
+                  <dt>개인 최고</dt>
+                  <dd id="card-nback-best">-</dd>
+                </div>
+              </dl>
+              <button id="start-nback-btn" class="btn btn-primary btn-full" type="button">시작</button>
+            </article>
+          </div>
+        </div>
+
+        <!-- 슐테 실행 화면 -->
+        <div id="schulte-stage" class="card stage-card" hidden>
+          <div class="stage-bar">
+            <div class="stage-metrics">
+              <span class="metric-chip">다음: <strong id="schulte-next">1</strong></span>
+              <span class="metric-chip">시간: <strong id="schulte-elapsed">0.0초</strong></span>
+              <span class="metric-chip">틀림: <strong id="schulte-errors">0</strong></span>
+            </div>
+            <button id="schulte-quit-btn" class="btn btn-ghost" type="button">그만두기</button>
+          </div>
+          <div id="schulte-grid" class="schulte-grid" role="group" aria-label="슐테 숫자 표"></div>
+        </div>
+
+        <!-- 스트룹 실행 화면 -->
+        <div id="stroop-stage" class="card stage-card" hidden>
+          <div class="stage-bar">
+            <div class="stage-metrics">
+              <span class="metric-chip">문항: <strong id="stroop-progress">1 / 24</strong></span>
+              <span class="metric-chip">글자색을 고르세요</span>
+            </div>
+            <button id="stroop-quit-btn" class="btn btn-ghost" type="button">그만두기</button>
+          </div>
+          <div class="stimulus-box" aria-live="polite">
+            <span id="stroop-word" class="stroop-word"></span>
+          </div>
+          <div id="stroop-choices" class="stroop-choices" role="group" aria-label="글자색 선택"></div>
+          <p class="stage-hint">키보드 1~4 키로도 선택할 수 있어요. (문항당 3초)</p>
+        </div>
+
+        <!-- N-back 시작 안내 화면 -->
+        <div id="nback-intro" class="card stage-card" hidden>
+          <div class="stage-bar">
+            <h3 id="nback-intro-title" class="card-title">이번 판 N = 2</h3>
+            <button id="nback-intro-back-btn" class="btn btn-ghost" type="button">돌아가기</button>
+          </div>
+          <p id="nback-intro-rule" class="intro-rule"></p>
+          <p class="stage-hint">글자가 1.5초 동안 나타나고 0.5초 쉬었다가 다음 글자가 나옵니다. 같을 때만 버튼 또는 스페이스바를 한 번 누르세요.</p>
+          <div class="stage-actions">
+            <button id="nback-begin-btn" class="btn btn-primary btn-full" type="button">시작하기</button>
+          </div>
+        </div>
+
+        <!-- N-back 실행 화면 -->
+        <div id="nback-stage" class="card stage-card" hidden>
+          <div class="stage-bar">
+            <div class="stage-metrics">
+              <span class="metric-chip"><strong id="nback-level-label">N = 2</strong></span>
+              <span class="metric-chip">진행: <strong id="nback-progress">1 / 20</strong></span>
+            </div>
+            <button id="nback-quit-btn" class="btn btn-ghost" type="button">그만두기</button>
+          </div>
+          <div class="stimulus-box" aria-live="polite">
+            <span id="nback-letter" class="nback-letter"></span>
+          </div>
+          <div class="stage-actions">
+            <button id="nback-match-btn" class="btn btn-accent btn-large btn-full" type="button" aria-pressed="false">같다 (Space)</button>
+          </div>
+        </div>
+
+        <!-- 훈련 결과 화면 -->
+        <div id="train-result" class="card stage-card" hidden>
+          <div class="result-head">
+            <h3 id="result-title" class="card-title">훈련 완료</h3>
+            <span id="result-best-badge" class="badge-best" hidden>개인 최고 기록!</span>
+          </div>
+          <div id="result-score-box" class="result-score-box">
+            <span class="result-score-label">점수</span>
+            <strong id="result-score-value" class="result-score-value">0</strong>
+          </div>
+          <dl id="result-details" class="result-details"></dl>
+          <p id="result-extra-note" class="result-note" hidden></p>
+          <div class="result-actions">
+            <button id="result-retry-btn" class="btn btn-primary" type="button">다시 하기</button>
+            <button id="result-back-btn" class="btn btn-secondary" type="button">목록으로</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 집중 탭 -->
+      <section id="panel-focus" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-focus" hidden>
+        <div id="focus-setup" class="card">
+          <div class="section-head">
+            <h2 class="section-title">집중 세션</h2>
+            <p class="section-sub">할 일을 하나 정하고 타이머 동안 온전히 집중해 보세요.</p>
+          </div>
+          <form id="focus-setup-form" class="form-stack">
+            <div class="field">
+              <label for="focus-task-input">지금 집중할 일</label>
+              <input id="focus-task-input" name="task" type="text" maxlength="60" placeholder="예: 보고서 초안 작성 (최대 60자)">
+            </div>
+            <div class="field">
+              <label for="focus-min-input">집중 시간 (분, 5~90)</label>
+              <input id="focus-min-input" name="minutes" type="number" min="5" max="90" step="1" value="25" required>
+            </div>
+            <button id="focus-start-btn" class="btn btn-primary btn-full" type="submit">시작</button>
+          </form>
+        </div>
+
+        <div id="focus-running" class="card focus-running-card" hidden>
+          <p id="focus-active-task" class="active-task-label"></p>
+          <div id="focus-time-display" class="timer-display" aria-live="off">25:00</div>
+          <div class="progress-track" role="progressbar" aria-label="집중 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="focus-progress-bar">
+            <div id="focus-progress-fill" class="progress-fill"></div>
+          </div>
+          <p id="focus-status-text" class="timer-status">집중 중</p>
+
+          <button id="focus-distraction-btn" class="btn btn-distraction btn-full" type="button">
+            딴생각 +1 (<span id="focus-distraction-count">0</span>회)
+          </button>
+
+          <div class="focus-controls">
+            <button id="focus-pause-btn" class="btn btn-secondary" type="button">일시정지</button>
+            <button id="focus-stop-btn" class="btn btn-ghost" type="button">그만두기</button>
+          </div>
+        </div>
+
+        <div id="focus-rating" class="card" hidden>
+          <h2 id="focus-rating-title" class="section-title">집중 세션 완료</h2>
+          <p id="focus-rating-summary" class="section-sub"></p>
+          <div class="rating-section">
+            <p class="rating-prompt">이번 세션의 집중도는 어땠나요? (1~5점)</p>
+            <div class="rating-buttons" role="group" aria-label="집중도 점수 선택">
+              <button class="btn btn-secondary rating-btn" type="button" data-rating="1">1</button>
+              <button class="btn btn-secondary rating-btn" type="button" data-rating="2">2</button>
+              <button class="btn btn-secondary rating-btn" type="button" data-rating="3">3</button>
+              <button class="btn btn-secondary rating-btn" type="button" data-rating="4">4</button>
+              <button class="btn btn-secondary rating-btn" type="button" data-rating="5">5</button>
+            </div>
+            <button id="focus-skip-rating-btn" class="btn btn-ghost btn-full" type="button">건너뛰고 저장</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 기록 탭 -->
+      <section id="panel-records" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-records" hidden>
+        <div id="records-empty" class="card empty-state" hidden>
+          <p>아직 기록이 없어요. 훈련 탭에서 시작해 보세요.</p>
+        </div>
+
+        <div id="records-content" class="records-stack">
+          <div class="summary-grid">
+            <article class="card stat-card">
+              <h2 class="stat-label">연속 일수</h2>
+              <p class="stat-main"><strong id="stat-streak-current">0일</strong></p>
+              <p class="stat-sub">최고 <span id="stat-streak-best">0일</span></p>
+            </article>
+            <article class="card stat-card">
+              <h2 class="stat-label">오늘 요약</h2>
+              <p class="stat-main"><strong id="stat-today-focus">0분</strong></p>
+              <p class="stat-sub">훈련 <span id="stat-today-trainings">0</span>회 · 딴생각 <span id="stat-today-distractions">0</span>회</p>
+            </article>
+            <article class="card stat-card">
+              <h2 class="stat-label">최근 7일 딴생각</h2>
+              <p class="stat-main"><strong id="stat-distraction-rate">기록 없음</strong></p>
+              <p class="stat-sub">25분 집중 기준</p>
+            </article>
+          </div>
+
+          <section class="card">
+            <h2 class="section-title">개인 최고 기록</h2>
+            <dl class="pb-grid">
+              <div class="pb-item">
+                <dt>슐테 표</dt>
+                <dd id="pb-schulte">기록 없음</dd>
+              </div>
+              <div class="pb-item">
+                <dt>스트룹</dt>
+                <dd id="pb-stroop">기록 없음</dd>
+              </div>
+              <div class="pb-item">
+                <dt>N-back</dt>
+                <dd id="pb-nback">기록 없음</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="card">
+            <h2 class="section-title">최근 14일 최고 점수 추이</h2>
+            <div class="trend-list">
+              <div class="trend-block">
+                <div class="trend-head">
+                  <h3 class="trend-title">슐테 표</h3>
+                  <span id="trend-range-schulte" class="trend-range"></span>
+                </div>
+                <div id="trend-chart-schulte" class="bar-chart" aria-label="슐테 표 최근 14일 추이"></div>
+              </div>
+
+              <div class="trend-block">
+                <div class="trend-head">
+                  <h3 class="trend-title">스트룹</h3>
+                  <span id="trend-range-stroop" class="trend-range"></span>
+                </div>
+                <div id="trend-chart-stroop" class="bar-chart" aria-label="스트룹 최근 14일 추이"></div>
+              </div>
+
+              <div class="trend-block">
+                <div class="trend-head">
+                  <h3 class="trend-title">N-back</h3>
+                  <span id="trend-range-nback" class="trend-range"></span>
+                </div>
+                <div id="trend-chart-nback" class="bar-chart" aria-label="N-back 최근 14일 추이"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 class="section-title">최근 집중 세션 (최대 10개)</h2>
+            <ul id="recent-sessions-list" class="session-list"></ul>
+          </section>
+        </div>
+      </section>
+
+      <!-- 4. 설정 탭 -->
+      <section id="panel-settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
+        <div class="card">
+          <h2 class="section-title">훈련 및 세션 설정</h2>
+          <form id="settings-form" class="form-stack" novalidate>
+            <div class="field">
+              <label for="setting-session-min">세션 길이 (분, 5~90)</label>
+              <input id="setting-session-min" name="sessionMin" type="number" min="5" max="90" step="1">
+            </div>
+            <div class="field">
+              <label for="setting-schulte-size">슐테 표 크기 (3~7)</label>
+              <input id="setting-schulte-size" name="schulteSize" type="number" min="3" max="7" step="1">
+            </div>
+            <div class="field">
+              <label for="setting-stroop-count">스트룹 문항 수 (8~60)</label>
+              <input id="setting-stroop-count" name="stroopCount" type="number" min="8" max="60" step="1">
+            </div>
+            <div class="field">
+              <label for="setting-nback">N-back 현재 N (1~5)</label>
+              <input id="setting-nback" name="nback" type="number" min="1" max="5" step="1">
+            </div>
+            <div class="field">
+              <label for="setting-nback-length">N-back 길이 (15~40)</label>
+              <input id="setting-nback-length" name="nbackLength" type="number" min="15" max="40" step="1">
+            </div>
+            <button id="settings-save-btn" class="btn btn-primary btn-full" type="submit">적용</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">데이터 관리</h2>
+          <p class="section-sub">모든 기록은 이 브라우저에만 저장되며 외부 서버로 전송되지 않습니다.</p>
+          <div class="data-actions">
+            <button id="btn-load-sample" class="btn btn-secondary" type="button">예시 불러오기</button>
+            <button id="btn-export-backup" class="btn btn-secondary" type="button">백업 내보내기</button>
+            <div class="import-wrap">
+              <label for="import-file-input" class="btn btn-secondary btn-full file-btn-label">백업 불러오기</label>
+              <input id="import-file-input" class="sr-only-input" type="file" accept=".json,application/json">
+            </div>
+            <button id="btn-clear-all" class="btn btn-danger" type="button">모두 지우기</button>
+          </div>
+          <div id="import-errors" class="error-box" role="alert" hidden></div>
+        </div>
+
+        <footer class="disclaimer">
+          집중 연습용 도구이며 의학적 효과를 주장하지 않습니다.
+        </footer>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

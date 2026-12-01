@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>사람 배치 도우미 — 조 편성 · 테이블 배치 · 회의 자리</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="engine.js" defer></script>
+  <script src="ui.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header no-print">
+      <div class="header-top">
+        <div class="brand">
+          <h1 class="brand-title">사람 배치 도우미</h1>
+          <p class="brand-sub">조건을 지키며 조, 테이블, 회의 자리를 빠르게 배정합니다</p>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="배치 모드 선택">
+        <button
+          type="button"
+          class="mode-tab is-active"
+          id="tab-groups"
+          role="tab"
+          aria-selected="true"
+          data-mode="groups"
+        >
+          <span class="mode-tab-name">소모임 조 편성</span>
+          <span class="mode-tab-hint">균등 인원</span>
+        </button>
+        <button
+          type="button"
+          class="mode-tab"
+          id="tab-tables"
+          role="tab"
+          aria-selected="false"
+          data-mode="tables"
+        >
+          <span class="mode-tab-name">행사 테이블 배치</span>
+          <span class="mode-tab-hint">테이블별 정원</span>
+        </button>
+        <button
+          type="button"
+          class="mode-tab"
+          id="tab-meeting"
+          role="tab"
+          aria-selected="false"
+          data-mode="meeting"
+        >
+          <span class="mode-tab-name">회의 자리</span>
+          <span class="mode-tab-hint">상석 · 옆자리</span>
+        </button>
+      </nav>
+      <p class="mode-desc" id="modeDesc"></p>
+    </header>
+
+    <main class="workspace">
+      <section class="workbench no-print" aria-label="입력 및 조건 설정">
+        <!-- 1. 명단 입력 -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">명단 입력</h2>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-soft btn-sm" id="loadExampleBtn">예시 불러오기</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="clearPeopleBtn">비우기</button>
+            </div>
+          </div>
+
+          <label class="sr-only" for="peopleInput">참가자 명단</label>
+          <textarea
+            id="peopleInput"
+            class="people-textarea"
+            rows="7"
+            spellcheck="false"
+            placeholder="한 줄에 한 명씩 입력하세요 (엑셀 붙여넣기 가능)&#10;김철수, 남 리더&#10;이영희, 여&#10;박민수&#9;남, 기획&#10;최지은"
+          ></textarea>
+
+          <div class="people-summary" id="peopleSummary">
+            <span class="summary-count">0명</span>
+            <span class="summary-tags" id="tagSummary">태그 없음</span>
+          </div>
+        </div>
+
+        <!-- 2. 칸 설정 -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title" id="containerPanelTitle">조 설정</h2>
+            <span class="capacity-summary" id="capacitySummary"></span>
+          </div>
+          <div id="containerSettings" class="container-settings"></div>
+        </div>
+
+        <!-- 3. 조건 만들기 -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">배치 조건</h2>
+            <span class="count-pill" id="constraintCount">0개</span>
+          </div>
+
+          <div class="constraint-builder">
+            <div class="field-group">
+              <label class="field-label" for="constraintType">조건 종류</label>
+              <select id="constraintType" class="select-input">
+                <option value="apart">떨어뜨리기 (다른 칸 / 옆자리 금지)</option>
+                <option value="together">같은 칸 묶기 (일행 · 팀)</option>
+                <option value="nextTo">옆자리 희망 (이웃 자리)</option>
+                <option value="pin">칸 · 자리 고정 (상석 포함)</option>
+                <option value="atLeastOne">태그 최소 1명 (모든 칸)</option>
+                <option value="balance">태그 균등 배분</option>
+              </select>
+            </div>
+
+            <div id="constraintFields" class="constraint-fields"></div>
+
+            <div class="constraint-builder-foot">
+              <p class="builder-error" id="builderError" role="alert" hidden></p>
+              <button type="button" class="btn btn-secondary btn-full" id="addConstraintBtn">조건 추가</button>
+            </div>
+          </div>
+
+          <div id="constraintNotice" class="notice-box" role="status" hidden></div>
+
+          <ul id="constraintList" class="constraint-list" aria-label="등록된 조건 목록"></ul>
+        </div>
+
+        <!-- 실행 버튼 -->
+        <div class="run-bar">
+          <button type="button" class="btn btn-primary btn-lg" id="arrangeBtn">배치하기</button>
+          <button type="button" class="btn btn-secondary btn-lg" id="reshuffleBtn" disabled>다시 섞기</button>
+        </div>
+      </section>
+
+      <section class="stage" aria-label="배치 결과">
+        <!-- 인쇄 전용 머리글 -->
+        <div class="print-header only-print">
+          <h1 class="print-title" id="printTitle">사람 배치 결과</h1>
+          <p class="print-meta" id="printMeta"></p>
+        </div>
+
+        <div class="stage-bar no-print">
+          <div class="stage-title-wrap">
+            <h2 class="stage-title">배치 결과</h2>
+            <span class="status-badge" id="resultStatusBadge" hidden></span>
+          </div>
+          <div class="stage-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="copyResultBtn" disabled>결과 복사</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="printResultBtn" disabled>인쇄</button>
+          </div>
+        </div>
+
+        <!-- 빨간 오류 상자 (validateInput / 엔진 미로드) -->
+        <div id="errorBox" class="alert-box alert-error" role="alert" hidden>
+          <div class="alert-head">입력 확인이 필요합니다</div>
+          <ul id="errorList" class="alert-list"></ul>
+        </div>
+
+        <!-- 노란 경고 상자 (violations) -->
+        <div id="warningBox" class="alert-box alert-warning" role="status" hidden>
+          <div class="alert-head">일부 조건을 지키지 못해 가장 덜 어긴 배치를 보여드립니다</div>
+          <ul id="warningList" class="alert-list"></ul>
+        </div>
+
+        <!-- 결과 캔버스 -->
+        <div id="resultView" class="result-view">
+          <div class="empty-stage">
+            <div class="empty-mark" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="48" height="48" fill="none">
+                <circle cx="32" cy="32" r="14" stroke="currentColor" stroke-width="2"/>
+                <circle cx="32" cy="10" r="4" fill="currentColor"/>
+                <circle cx="54" cy="32" r="4" stroke="currentColor" stroke-width="2"/>
+                <circle cx="32" cy="54" r="4" stroke="currentColor" stroke-width="2"/>
+                <circle cx="10" cy="32" r="4" stroke="currentColor" stroke-width="2"/>
+              </svg>
+            </div>
+            <p class="empty-title">아직 배치된 결과가 없습니다</p>
+            <p class="empty-desc">왼쪽에 명단을 입력하거나 <strong>예시 불러오기</strong>를 누른 뒤 <strong>배치하기</strong>를 실행하세요.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast no-print" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

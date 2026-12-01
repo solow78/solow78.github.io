@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>당직 근무표 자동 편성기</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="engine.js" defer></script>
+  <script src="ui.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><span></span></span>
+        <h1>당직 근무표 자동 편성기</h1>
+      </div>
+      <button type="button" id="load-example" class="button button-secondary" disabled>예시 불러오기</button>
+    </div>
+  </header>
+
+  <main class="shell page">
+    <p id="engine-error" class="notice notice-error" role="alert" hidden></p>
+
+    <form id="roster-form" novalidate hidden>
+      <section class="panel" aria-labelledby="setup-title">
+        <div class="panel-heading">
+          <h2 id="setup-title">기본 설정</h2>
+        </div>
+        <div class="form-row">
+          <label for="month">편성할 달</label>
+          <div class="field">
+            <input id="month" type="month" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="members">당직 명단</label>
+            <p class="hint" id="members-hint">한 줄에 한 명씩 적으세요.</p>
+          </div>
+          <div class="field">
+            <textarea id="members" rows="5" aria-describedby="members-hint" spellcheck="false" placeholder="김하늘&#10;박도윤&#10;이서윤" required></textarea>
+            <p class="hint member-count" id="member-count"></p>
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="holidays">공휴일</label>
+            <p class="hint" id="holidays-hint">토·일은 자동, 공휴일만 날짜로 적으세요.</p>
+          </div>
+          <div class="field">
+            <textarea id="holidays" rows="2" aria-describedby="holidays-hint holidays-error" spellcheck="false" placeholder="예: 1, 15"></textarea>
+            <p id="holidays-error" class="field-error" hidden></p>
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="min-gap">최소 간격</label>
+            <p class="hint" id="gap-hint">2일이면 같은 사람이 이틀 연속 당직을 서지 않습니다.</p>
+          </div>
+          <div class="field">
+            <div class="input-with-unit">
+              <input id="min-gap" type="number" min="1" max="7" step="1" value="2" aria-describedby="gap-hint" required>
+              <span aria-hidden="true">일</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="constraints-title">
+        <div class="panel-heading">
+          <h2 id="constraints-title">편성 조건</h2>
+        </div>
+        <section class="condition" aria-labelledby="unavailable-title">
+          <h3 id="unavailable-title">사람별 안 되는 날</h3>
+          <p id="dates-hint" class="hint">날짜는 5, 8~10처럼 적으세요. 연·월·일을 모두 적어도 됩니다.</p>
+          <p id="unavailable-empty" class="empty">당직 명단을 입력하면 여기에 날짜 입력칸이 생깁니다.</p>
+          <table id="unavailable-table" class="data-table inputs-table" aria-labelledby="unavailable-title" hidden>
+            <thead>
+              <tr><th scope="col">이름</th><th scope="col" id="unavailable-column">안 되는 날</th></tr>
+            </thead>
+            <tbody id="unavailable-rows"></tbody>
+          </table>
+        </section>
+
+        <section class="condition" aria-labelledby="pins-title">
+          <div class="section-heading">
+            <div>
+              <h3 id="pins-title">고정 당직</h3>
+              <p class="hint">미리 정해 둔 날짜와 당직자를 지정하세요.</p>
+            </div>
+            <button type="button" id="add-pin" class="button button-secondary button-small">고정 추가</button>
+          </div>
+          <div id="pin-rows"></div>
+        </section>
+
+        <details id="previous-section" class="condition previous">
+          <summary>
+            <span>지난달까지 누적</span>
+            <span class="hint">선택 입력</span>
+          </summary>
+          <p class="hint">비워 둔 횟수는 0회로 반영합니다.</p>
+          <p id="previous-empty" class="empty">당직 명단을 입력해 주세요.</p>
+          <table id="previous-table" class="data-table inputs-table previous-table" aria-label="지난달까지 누적 횟수" hidden>
+            <thead>
+              <tr><th scope="col">이름</th><th scope="col" id="previous-total">전체</th><th scope="col" id="previous-holiday">휴일</th></tr>
+            </thead>
+            <tbody id="previous-rows"></tbody>
+          </table>
+        </details>
+      </section>
+
+      <div id="input-errors" class="notice notice-error" role="alert" tabindex="-1" hidden>
+        <p>입력 내용을 확인해 주세요.</p>
+        <ul id="input-error-list"></ul>
+      </div>
+      <div class="generate-actions">
+        <button type="submit" class="button button-primary">편성하기</button>
+        <button type="button" id="reshuffle" class="button button-secondary">다시 섞기</button>
+      </div>
+    </form>
+
+    <section id="result" class="panel result" aria-labelledby="result-title" hidden>
+      <div class="result-heading">
+        <div>
+          <h2 id="result-title" tabindex="-1">당직 근무표</h2>
+          <p id="result-month" class="result-month"></p>
+        </div>
+        <div class="export-actions">
+          <button type="button" id="copy-csv" class="button button-secondary button-small">CSV 복사</button>
+          <button type="button" id="download-csv" class="button button-secondary button-small">CSV 내려받기</button>
+          <button type="button" id="print-roster" class="button button-secondary button-small">인쇄</button>
+        </div>
+      </div>
+      <p id="stale-result" class="notice notice-info" hidden>입력이 바뀌었습니다. 변경한 조건을 반영하거나 당직자를 맞바꾸려면 다시 편성해 주세요.</p>
+      <div id="calendar-tools" class="calendar-tools">
+        <p class="hint">날짜 두 개를 누르면 당직자를 맞바꿉니다.</p>
+        <button type="button" id="undo-swap" class="button button-secondary button-small" disabled>되돌리기</button>
+      </div>
+      <table id="calendar" class="calendar" aria-label="당직 달력">
+        <thead>
+          <tr>
+            <th scope="col" class="holiday-heading">일</th><th scope="col">월</th><th scope="col">화</th><th scope="col">수</th><th scope="col">목</th><th scope="col">금</th><th scope="col" class="holiday-heading">토</th>
+          </tr>
+        </thead>
+        <tbody id="calendar-rows"></tbody>
+      </table>
+      <div id="roster-warnings" class="notice notice-warning" role="status" hidden>
+        <p>편성 조건 위반</p>
+        <ul id="warning-list"></ul>
+      </div>
+      <section class="stats" aria-labelledby="stats-title">
+        <h3 id="stats-title">당직 통계</h3>
+        <p id="stats-hint" class="hint" hidden>누적 전체·누적 휴일에서 사람 간 차이가 2회 이상인 경우 최댓값과 최솟값을 강조합니다.</p>
+        <table id="stats-table" class="data-table stats-table" aria-labelledby="stats-title">
+          <thead>
+            <tr>
+              <th scope="col" rowspan="2">이름</th>
+              <th scope="colgroup" colspan="3">이번 달</th>
+              <th scope="colgroup" colspan="2">누적</th>
+            </tr>
+            <tr>
+              <th scope="col">전체</th><th scope="col">휴일</th><th scope="col">평일</th><th scope="col">전체</th><th scope="col">휴일</th>
+            </tr>
+          </thead>
+          <tbody id="stats-rows"></tbody>
+        </table>
+        <div id="print-stats" class="print-stats"></div>
+      </section>
+      <p id="action-status" class="action-status" role="status"></p>
+      <div id="copy-fallback" class="copy-fallback" hidden>
+        <label for="csv-text">선택된 CSV 내용을 복사해 주세요.</label>
+        <textarea id="csv-text" rows="4" readonly></textarea>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

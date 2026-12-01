@@ -1,0 +1,46 @@
+// 팀장 작성 — 에셋 목록 (SPEC "에셋 키"). 없는 키는 빼 둔다. 파일이 없어도 게임은 도형·글자로 그린다.
+window.DG_ASSETS = {
+  images: {
+    ground: 'assets/ground_stony_dirt.jpg',
+    rock: 'assets/rock_dark.png',
+    'spawn': 'assets/art/spawn.png',
+    'gate': 'assets/art/gate.png',
+    'tower.wall': 'assets/art/tower_wall.png',
+    'tower.archer': 'assets/art/tower_archer.png',
+    'tower.cannon': 'assets/art/tower_cannon.png',
+    'tower.talisman': 'assets/art/tower_talisman.png',
+    'tower.oil': 'assets/art/tower_oil.png',
+    'tower.bell': 'assets/art/tower_bell.png',
+    'tower.well': 'assets/art/tower_well.png',
+    'enemy.imp': 'assets/art/enemy_imp.png',
+    'enemy.runner': 'assets/art/enemy_runner.png',
+    'enemy.brute': 'assets/art/enemy_brute.png',
+    'enemy.crow': 'assets/art/enemy_crow.png',
+    'enemy.splitter': 'assets/art/enemy_splitter.png',
+    'enemy.armored': 'assets/art/enemy_armored.png',
+    'enemy.healer': 'assets/art/enemy_healer.png',
+    'enemy.clone': 'assets/art/enemy_clone.png',
+    'boss.boss_fox': 'assets/art/boss_boss_fox.png',
+    'boss.boss_reaper': 'assets/art/boss_boss_reaper.png',
+    'boss.boss_plague': 'assets/art/boss_boss_plague.png',
+    'boss.boss_dokkaebi': 'assets/art/boss_boss_dokkaebi.png'
+  },
+  sounds: {
+    bgm: 'assets/sounds/bgm.ogg',
+    place: 'assets/sounds/place.ogg',
+    sell: 'assets/sounds/sell.ogg',
+    arrow: 'assets/sounds/arrow.ogg',
+    cannon: 'assets/sounds/cannon.ogg',
+    bell: 'assets/sounds/bell.ogg',
+    splash: 'assets/sounds/splash.ogg',
+    hit: 'assets/sounds/hit.ogg',
+    kill: 'assets/sounds/kill.ogg',
+    leak: 'assets/sounds/leak.ogg',
+    wave: 'assets/sounds/wave.ogg',
+    boss: 'assets/sounds/boss.ogg',
+    synergy: 'assets/sounds/synergy.ogg',
+    card: 'assets/sounds/card.ogg',
+    won: 'assets/sounds/won.ogg',
+    lost: 'assets/sounds/lost.ogg'
+  }
+};

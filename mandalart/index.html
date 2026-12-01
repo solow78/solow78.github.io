@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>만다라트 루틴</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <h1 id="app-title">만다라트 루틴</h1>
+        <p id="period-banner"></p>
+      </div>
+      <nav class="tab-bar" role="tablist" aria-label="화면 이동">
+        <button type="button" id="tab-chart" class="tab-btn" role="tab" data-tab="chart" aria-selected="true" aria-controls="panel-chart">만다라트</button>
+        <button type="button" id="tab-today" class="tab-btn" role="tab" data-tab="today" aria-selected="false" aria-controls="panel-today">오늘</button>
+        <button type="button" id="tab-stats" class="tab-btn" role="tab" data-tab="stats" aria-selected="false" aria-controls="panel-stats">기록</button>
+        <button type="button" id="tab-settings" class="tab-btn" role="tab" data-tab="settings" aria-selected="false" aria-controls="panel-settings">설정</button>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <!-- 1. 만다라트 탭 -->
+      <section id="panel-chart" class="panel" role="tabpanel" aria-labelledby="tab-chart">
+        <div class="chart-toolbar">
+          <p id="chart-hint">가운데 핵심 목표에서 출발해 세부 목표와 실천 행동을 채우고, 실천 칸에서 루틴을 골라 보세요.</p>
+          <button type="button" id="btn-view-all" class="btn btn-secondary">← 전체 표 보기</button>
+        </div>
+        <div id="mandala" data-view="all"></div>
+      </section>
+
+      <!-- 2. 오늘 탭 -->
+      <section id="panel-today" class="panel" role="tabpanel" aria-labelledby="tab-today" hidden>
+        <div class="card today-header-card">
+          <div class="day-nav">
+            <button type="button" id="day-prev" class="btn-icon" aria-label="이전 날짜">‹</button>
+            <h2 id="today-date"></h2>
+            <button type="button" id="day-next" class="btn-icon" aria-label="다음 날짜">›</button>
+          </div>
+          <div class="today-summary">
+            <p id="today-rate"></p>
+            <progress id="today-progress" value="0" max="1" aria-label="오늘 루틴 달성률"></progress>
+          </div>
+        </div>
+
+        <div class="card today-list-card">
+          <ul id="today-list"></ul>
+          <p id="today-empty" hidden></p>
+        </div>
+
+        <div class="card today-note-card">
+          <label for="day-note" class="field-label">하루 한 줄 회고</label>
+          <textarea id="day-note" maxlength="100" rows="2" placeholder="오늘을 돌아보며 짧은 한 줄을 남겨 보세요 (최대 100자)"></textarea>
+        </div>
+      </section>
+
+      <!-- 3. 기록 탭 -->
+      <section id="panel-stats" class="panel" role="tabpanel" aria-labelledby="tab-stats" hidden>
+        <div class="stats-kpi-grid">
+          <div class="card kpi-card">
+            <span class="kpi-label">전체 달성률</span>
+            <strong id="stats-overall">-</strong>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">완벽한 날</span>
+            <strong id="stats-perfect">0일</strong>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">진행 일수</span>
+            <strong id="stats-days">-</strong>
+          </div>
+        </div>
+
+        <div class="card stats-section">
+          <div class="section-head">
+            <h2 class="section-title">기간 달력</h2>
+            <div class="hm-legend" aria-label="달성률 색상 안내">
+              <span class="hm-legend-label">적음</span>
+              <span class="hm-swatch" data-level="0" title="0%"></span>
+              <span class="hm-swatch" data-level="1" title="1~25%"></span>
+              <span class="hm-swatch" data-level="2" title="26~50%"></span>
+              <span class="hm-swatch" data-level="3" title="51~75%"></span>
+              <span class="hm-swatch" data-level="4" title="76~100%"></span>
+              <span class="hm-legend-label">많음</span>
+              <span class="hm-swatch hm-swatch--rest" title="쉬는 날"></span>
+              <span class="hm-legend-label">휴식</span>
+            </div>
+          </div>
+          <div class="hm-weekdays" aria-hidden="true">
+            <span>일</span>
+            <span>월</span>
+            <span>화</span>
+            <span>수</span>
+            <span>목</span>
+            <span>금</span>
+            <span>토</span>
+          </div>
+          <div id="heatmap"></div>
+        </div>
+
+        <div class="stats-two-col">
+          <div class="card stats-section">
+            <h2 class="section-title">세부 목표별 달성률</h2>
+            <div id="goal-bars"></div>
+          </div>
+
+          <div class="card stats-section">
+            <h2 class="section-title">연속 달성 루틴</h2>
+            <ol id="streak-list"></ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 설정 탭 -->
+      <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
+        <div class="card settings-card">
+          <h2 class="section-title">도전 기간</h2>
+          <p class="settings-desc">시작일과 기간(7~90일)을 정해요. 기간을 바꿔도 기존 체크와 회고 기록은 지워지지 않아요.</p>
+          <div class="period-form">
+            <div class="field-group">
+              <label for="set-start" class="field-label">시작일</label>
+              <input type="date" id="set-start">
+            </div>
+            <div class="field-group">
+              <label for="set-days" class="field-label">기간 (일)</label>
+              <input type="number" id="set-days" min="7" max="90" value="28">
+            </div>
+            <button type="button" id="set-apply" class="btn btn-primary">기간 적용</button>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <h2 class="section-title">예시와 백업</h2>
+          <p class="settings-desc">모든 기록은 이 브라우저에만 저장돼요. 필요할 때 파일로 백업해 두세요.</p>
+          <div class="settings-actions">
+            <button type="button" id="btn-sample" class="btn btn-secondary">예시 불러오기</button>
+            <button type="button" id="btn-export" class="btn btn-secondary">백업 내려받기</button>
+            <button type="button" id="btn-import" class="btn btn-secondary">백업 불러오기</button>
+            <input type="file" id="import-file" accept=".json" hidden>
+          </div>
+        </div>
+
+        <div class="card settings-card settings-card--danger">
+          <h2 class="section-title">초기화</h2>
+          <p class="settings-desc">작성한 만다라트 표와 체크 기록을 모두 지우고 빈 표로 돌아가요.</p>
+          <div class="settings-actions">
+            <button type="button" id="btn-reset" class="btn btn-danger">전체 초기화</button>
+          </div>
+        </div>
+
+        <p id="settings-msg" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+  </div>
+
+  <!-- 칸 편집 모달 -->
+  <dialog id="cell-dialog" aria-labelledby="cell-dialog-title">
+    <div class="dialog-content">
+      <h2 id="cell-dialog-title">칸 편집</h2>
+
+      <div class="field-group">
+        <label for="cell-input" class="field-label">내용 (최대 40자)</label>
+        <textarea id="cell-input" maxlength="40" rows="3" placeholder="목표나 실천 행동을 적어 주세요"></textarea>
+      </div>
+
+      <fieldset id="routine-fields" hidden>
+        <legend>루틴 설정</legend>
+        <label class="routine-toggle-row">
+          <input type="checkbox" id="routine-toggle">
+          <span>루틴으로 만들기</span>
+        </label>
+        <div class="weekday-grid" role="group" aria-label="실천 요일 선택">
+          <label class="weekday-chip"><input type="checkbox" name="weekday" value="0"><span>일</span></label>
+          <label class="weekday-chip"><input type="checkbox" name="weekday" value="1"><span>월</span></label>
+          <label class="weekday-chip"><input type="checkbox" name="weekday" value="2"><span>화</span></label>
+          <label class="weekday-chip"><input type="checkbox" name="weekday" value="3"><span>수</span></label>
+          <label class="weekday-chip"><input type="checkbox" name="weekday" value="4"><span>목</span></label>
+          <label class="weekday-chip"><input type="checkbox" name="weekday" value="5"><span>금</span></label>
+          <label class="weekday-chip"><input type="checkbox" name="weekday" value="6"><span>토</span></label>
+        </div>
+      </fieldset>
+
+      <div class="dialog-actions">
+        <button type="button" id="cell-clear" class="btn btn-ghost-danger">비우기</button>
+        <div class="dialog-actions-right">
+          <button type="button" id="cell-cancel" class="btn btn-secondary">취소</button>
+          <button type="button" id="cell-save" class="btn btn-primary">저장</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="engine.js" defer></script>
+  <script src="ui.js" defer></script>
+</body>
+</html>

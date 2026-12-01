@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#18223d">
+  <title>도치의 숲 (Dochi's Forest)</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="assets.js" defer></script>
+  <script src="game-data.js" defer></script>
+  <script src="skills.js" defer></script>
+  <script src="meta.js" defer></script>
+  <script src="game-core.js" defer></script>
+  <script src="audio.js" defer></script>
+  <script src="render.js" defer></script>
+  <script src="ui.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- 게임 캔버스 -->
+    <canvas id="game-canvas" aria-label="도치의 숲 게임 화면"></canvas>
+
+    <!-- 게임 중 HUD -->
+    <div id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-xp-bar" role="progressbar" aria-label="경험치">
+        <div id="hud-xp-fill" class="hud-xp-fill"></div>
+        <span id="hud-level" class="hud-level-badge">Lv.1</span>
+      </div>
+
+      <div class="hud-top-row">
+        <div class="hud-left">
+          <div class="hud-hp-wrap">
+            <div class="hud-hp-bar">
+              <div id="hud-hp-fill" class="hud-hp-fill"></div>
+              <span id="hud-hp-text" class="hud-hp-text">100 / 100</span>
+            </div>
+            <span id="hud-revive" class="hud-revive hidden" title="남은 부활">🌿×1</span>
+          </div>
+          <div id="hud-skills" class="hud-skills" aria-label="보유 스킬"></div>
+        </div>
+
+        <div class="hud-center">
+          <div id="hud-clock" class="hud-clock">20:00</div>
+        </div>
+
+        <div class="hud-right">
+          <div class="hud-counters">
+            <span class="hud-counter" title="정화한 괴물">🌱 <strong id="hud-kills">0</strong></span>
+            <span class="hud-counter" title="주운 도토리">🌰 <strong id="hud-acorns">0</strong></span>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-hud-mute" class="icon-btn" type="button" aria-label="소리 켜기/끄기" title="소리 켜기/끄기">🔊</button>
+            <button id="btn-hud-pause" class="icon-btn" type="button" aria-label="일시정지" title="일시정지 (Esc / P)">⏸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 보스 체력 바 -->
+      <div id="hud-boss" class="hud-boss hidden">
+        <div class="hud-boss-header">
+          <span id="hud-boss-name" class="hud-boss-name">보스</span>
+          <span id="hud-boss-hp-text" class="hud-boss-hp-text"></span>
+        </div>
+        <div class="hud-boss-bar">
+          <div id="hud-boss-fill" class="hud-boss-fill"></div>
+        </div>
+      </div>
+
+      <!-- 보스 경고 / 진화 / 알림 배너 -->
+      <div id="hud-banner" class="hud-banner hidden" role="status"></div>
+    </div>
+
+    <!-- 타이틀 화면 -->
+    <section id="screen-title" class="overlay-screen hidden" aria-label="타이틀 화면">
+      <button id="btn-title-mute" class="icon-btn corner-mute-btn" type="button" aria-label="소리 켜기/끄기" title="소리 켜기/끄기">🔊</button>
+      <div class="storybook-card title-card">
+        <div class="title-hero">
+          <div class="title-emblem" aria-hidden="true">🦔</div>
+          <div class="title-heading">
+            <p class="title-eyebrow">20:00 → 06:00 밤숲 지키기</p>
+            <h1 class="game-title">도치의 숲</h1>
+            <p class="game-subtitle">해가 뜰 때까지 쓰레기 괴물을 정화해요</p>
+          </div>
+        </div>
+
+        <div class="title-body">
+          <div class="title-stats">
+            <div class="stat-pill">
+              <span class="stat-label">가진 도토리</span>
+              <strong id="title-acorns" class="stat-value">🌰 0</strong>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-label">최고 기록</span>
+              <strong id="title-best" class="stat-value">아직 기록 없음</strong>
+            </div>
+          </div>
+
+          <div class="title-buttons">
+            <button id="btn-start" class="btn btn-primary btn-lg" type="button">밤 지키기 시작</button>
+            <button id="btn-shop" class="btn btn-secondary btn-lg" type="button">🌰 영구 강화 상점</button>
+          </div>
+
+          <div class="controls-hint">
+            <span><strong>PC</strong> WASD·방향키 이동 · Esc/P 일시정지 · 1~3 카드</span>
+            <span><strong>모바일</strong> 화면 아무 곳 터치·드래그로 이동</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 영구 강화 상점 화면 -->
+    <section id="screen-shop" class="overlay-screen hidden" aria-label="영구 강화 상점">
+      <div class="storybook-card shop-card">
+        <header class="shop-header">
+          <button id="btn-shop-back" class="btn btn-ghost btn-sm" type="button">← 타이틀</button>
+          <h2 class="panel-title">🌰 영구 강화 상점</h2>
+          <div class="acorn-wallet" aria-label="보유 도토리">
+            <span>🌰</span>
+            <strong id="shop-acorns">0</strong>
+          </div>
+        </header>
+
+        <div id="shop-grid" class="shop-grid" role="list"></div>
+
+        <footer class="shop-footer">
+          <p id="shop-message" class="shop-message">도토리로 도치를 튼튼하게 키워 보세요.</p>
+          <button id="btn-shop-start" class="btn btn-primary" type="button">바로 시작하기</button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- 레벨업 카드 모달 -->
+    <section id="modal-levelup" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="levelup-title">
+      <div class="storybook-card levelup-card">
+        <header class="modal-header">
+          <p class="modal-eyebrow">숲의 축복</p>
+          <h2 id="levelup-title" class="panel-title">레벨 업!</h2>
+          <p class="modal-desc">스킬 하나를 골라주세요 <span class="key-hint-inline">(숫자키 1~3)</span></p>
+        </header>
+        <div id="levelup-options" class="levelup-options"></div>
+      </div>
+    </section>
+
+    <!-- 일시정지 모달 -->
+    <section id="modal-pause" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="storybook-card pause-card">
+        <h2 id="pause-title" class="panel-title">🌙 잠시 쉬어가기</h2>
+        <p id="pause-summary" class="modal-desc">20:00 · Lv.1</p>
+        <div class="modal-stack-buttons">
+          <button id="btn-resume" class="btn btn-primary btn-lg" type="button">계속하기</button>
+          <button id="btn-pause-mute" class="btn btn-secondary" type="button">🔊 소리 켜짐</button>
+          <button id="btn-pause-title" class="btn btn-ghost" type="button">타이틀로 돌아가기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 결과 화면 모달 -->
+    <section id="modal-result" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div id="result-card" class="storybook-card result-card">
+        <div id="result-icon" class="result-icon" aria-hidden="true">☀️</div>
+        <h2 id="result-title" class="panel-title">해가 떴다! 숲을 지켰어요</h2>
+        <p id="result-subtitle" class="modal-desc"></p>
+
+        <div class="result-stats">
+          <div class="result-stat-item">
+            <span class="stat-label">버틴 시각</span>
+            <strong id="result-time" class="stat-value">06:00</strong>
+          </div>
+          <div class="result-stat-item">
+            <span class="stat-label">정화한 괴물</span>
+            <strong id="result-kills" class="stat-value">0마리</strong>
+          </div>
+          <div class="result-stat-item">
+            <span class="stat-label">얻은 도토리</span>
+            <strong id="result-reward" class="stat-value">+0 🌰</strong>
+          </div>
+          <div class="result-stat-item">
+            <span class="stat-label">총 도토리</span>
+            <strong id="result-total-acorns" class="stat-value">0 🌰</strong>
+          </div>
+        </div>
+
+        <div class="result-evolutions-wrap">
+          <span class="stat-label">진화한 무기</span>
+          <div id="result-evolutions" class="result-evolutions"></div>
+        </div>
+
+        <div class="result-buttons">
+          <button id="btn-retry" class="btn btn-primary btn-lg" type="button">다시 하기</button>
+          <button id="btn-result-shop" class="btn btn-secondary" type="button">🌰 강화 상점</button>
+          <button id="btn-result-title" class="btn btn-ghost" type="button">타이틀로</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 누락 파일 안내 화면 -->
+    <section id="screen-error" class="overlay-screen hidden" role="alertdialog" aria-modal="true" aria-labelledby="error-title">
+      <div class="storybook-card error-card">
+        <div class="result-icon" aria-hidden="true">🦔</div>
+        <h2 id="error-title" class="panel-title">게임 파일을 찾을 수 없습니다</h2>
+        <p id="error-message" class="error-message"></p>
+        <p class="modal-desc">같은 폴더에 필요한 스크립트 파일이 모두 있는지 확인해 주세요.</p>
+        <button id="btn-error-reload" class="btn btn-primary btn-lg" type="button">다시 불러오기</button>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

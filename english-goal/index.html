@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>귀뚜라미 영어 목표 공부</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="banner-stack" class="banner-stack" aria-live="polite">
+    <div id="file-protocol-banner" class="notice-banner notice-banner--warn" hidden>
+      <strong>로컬 서버 안내:</strong> 영상이 재생되려면 <code>start.bat</code>으로 열어주세요. (나머지 기록 기능은 지금도 쓸 수 있어요)
+    </div>
+    <div id="storage-error-banner" class="notice-banner notice-banner--danger" hidden>
+      <strong>저장소 안내:</strong> 브라우저 저장소를 사용할 수 없어 변경 내용이 저장되지 않습니다.
+    </div>
+    <div id="broken-storage-banner" class="notice-banner notice-banner--warn" hidden>
+      <strong>저장 데이터 복구 안내:</strong> 기존 저장 데이터 형식이 맞지 않아 빈 상태로 시작했습니다. 원본은 <code>guiturami-study-v1-broken</code>에 보관되어 있습니다.
+    </div>
+    <div id="engine-error-banner" class="notice-banner notice-banner--danger" hidden>
+      <strong>엔진 안내:</strong> <code>engine.js</code>를 불러오지 못했습니다. 파일이 같은 폴더에 있는지 확인해 주세요.
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="app-header__top">
+        <div class="brand">
+          <div class="brand__mark" aria-hidden="true">耳</div>
+          <div>
+            <h1 class="brand__title">귀뚜라미 영어 목표 공부</h1>
+            <p class="brand__subtitle">조금씩 자주 · 듣기 → 적기 → 말하기 → 퀴즈</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="today-badge" class="today-badge" title="기준 날짜"></span>
+          <a
+            class="channel-link"
+            href="https://www.youtube.com/@0579_Guiturami"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            귀뚜라미 영어 채널 바로가기 ↗
+          </a>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="학습 메뉴">
+        <button type="button" class="tab-btn is-active" role="tab" id="tab-btn-today" data-tab="today" aria-controls="panel-today" aria-selected="true">오늘</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-btn-goals" data-tab="goals" aria-controls="panel-goals" aria-selected="false">목표</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-btn-expressions" data-tab="expressions" aria-controls="panel-expressions" aria-selected="false">표현장</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-btn-records" data-tab="records" aria-controls="panel-records" aria-selected="false">기록</button>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <!-- 탭 1: 오늘 -->
+      <section id="panel-today" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-today">
+        <div id="today-onboarding-slot"></div>
+
+        <div class="today-top-grid">
+          <section class="card streak-card" aria-label="연속 공부 일수">
+            <div class="streak-card__eyebrow">연속 공부</div>
+            <div class="streak-card__value">
+              <span id="today-streak-num" class="streak-card__num">0</span>
+              <span class="streak-card__unit">일</span>
+            </div>
+            <p id="today-streak-note" class="streak-card__note"></p>
+          </section>
+
+          <section class="card routine-card" aria-label="오늘 루틴 체크리스트">
+            <div class="card__header">
+              <h2 class="card__title">오늘 루틴</h2>
+              <span id="today-routine-summary" class="pill-count">0 / 4</span>
+            </div>
+            <ul id="today-routine-list" class="routine-list"></ul>
+          </section>
+        </div>
+
+        <section class="card" aria-label="진행 중인 목표">
+          <div class="card__header">
+            <h2 class="card__title">진행 중인 목표</h2>
+            <button type="button" class="btn btn--ghost btn--sm" data-goto-tab="goals">목표 관리</button>
+          </div>
+          <div id="today-goals-slot"></div>
+        </section>
+
+        <section class="card" aria-label="오늘의 뉴스 영상">
+          <div class="card__header">
+            <h2 class="card__title">뉴스 영상</h2>
+            <span id="today-video-count" class="muted-text"></span>
+          </div>
+
+          <form id="video-add-form" class="form-stack" novalidate>
+            <div class="form-row-2">
+              <div class="field">
+                <label class="field__label" for="video-url-input">유튜브 링크 또는 영상 ID</label>
+                <input
+                  id="video-url-input"
+                  name="url"
+                  type="text"
+                  class="input"
+                  placeholder="https://www.youtube.com/watch?v=... 또는 11자 ID"
+                  autocomplete="off"
+                >
+                <span id="video-url-hint" class="field__hint"></span>
+              </div>
+              <div class="field">
+                <label class="field__label" for="video-title-input">영상 제목 (선택)</label>
+                <input
+                  id="video-title-input"
+                  name="title"
+                  type="text"
+                  class="input"
+                  placeholder="예: 영어뉴스 – 앤트로픽 기업공개"
+                  autocomplete="off"
+                >
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn--primary">영상 추가</button>
+              <span id="video-add-error" class="form-error" role="alert"></span>
+            </div>
+          </form>
+
+          <div class="note-import-bar">
+            <div class="note-import-bar__row">
+              <label class="btn btn--secondary file-btn" for="note-import-input">
+                Claude 정리 불러오기 (.json)
+                <input id="note-import-input" class="file-btn__input" type="file" accept=".json,application/json">
+              </label>
+              <span class="note-import-help">Claude에게 '오늘 귀뚜라미 영상 정리해줘 + 링크'라고 하면 english-goal\notes 폴더에 파일이 생겨요.</span>
+            </div>
+            <p id="note-import-message" class="note-import-message" role="status" aria-live="polite"></p>
+          </div>
+
+          <!-- 선택된 영상 플레이어: embed 슬롯은 youtubeId가 바뀔 때만 갱신 -->
+          <div id="video-player-shell" class="player-shell" hidden>
+            <div id="player-meta-slot" class="player-meta"></div>
+            <div id="player-embed-slot" class="player-embed"></div>
+            <div id="player-script-slot" class="script-panel" hidden></div>
+            <div id="player-controls-slot" class="player-controls"></div>
+            <div id="player-quick-expr-slot" class="quick-expr-box"></div>
+          </div>
+
+          <div id="video-list-slot" class="video-list-slot"></div>
+        </section>
+      </section>
+
+      <!-- 탭 2: 목표 -->
+      <section id="panel-goals" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-goals" hidden>
+        <section class="card">
+          <div class="card__header">
+            <h2 class="card__title">새 목표 만들기</h2>
+            <span class="muted-text">짧고 지킬 수 있는 목표가 오래 갑니다</span>
+          </div>
+
+          <form id="goal-add-form" class="form-stack" novalidate>
+            <div class="form-row-2">
+              <div class="field">
+                <label class="field__label" for="goal-title-input">목표 이름 (비우면 자동 입력)</label>
+                <input
+                  id="goal-title-input"
+                  name="title"
+                  type="text"
+                  class="input"
+                  placeholder="예: 이번 주 뉴스 표현 5개 외우기"
+                  autocomplete="off"
+                >
+              </div>
+              <div class="field">
+                <label class="field__label" for="goal-start-input">시작일</label>
+                <input id="goal-start-input" name="startDate" type="date" class="input">
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field__label">목표 기간 (1~30일)</span>
+              <div class="duration-picker">
+                <div class="preset-group" role="group" aria-label="기간 빠른 선택">
+                  <button type="button" class="btn btn--chip" data-days-preset="3">3일</button>
+                  <button type="button" class="btn btn--chip is-selected" data-days-preset="7">7일</button>
+                  <button type="button" class="btn btn--chip" data-days-preset="14">14일</button>
+                </div>
+                <div class="duration-custom">
+                  <label class="sr-only" for="goal-days-input">기간 직접 입력</label>
+                  <input id="goal-days-input" name="days" type="number" class="input input--compact" min="1" max="30" value="7">
+                  <span class="muted-text">일</span>
+                </div>
+              </div>
+            </div>
+
+            <fieldset class="targets-fieldset">
+              <legend class="field__label">세부 목표 (하나 이상 설정)</legend>
+              <div class="targets-grid">
+                <div class="target-input-card">
+                  <label class="field__label" for="goal-memorize-input">외울 표현 수</label>
+                  <div class="inline-unit">
+                    <input id="goal-memorize-input" name="memorize" type="number" class="input input--compact" min="0" value="5">
+                    <span>개</span>
+                  </div>
+                  <span class="field__hint">0이면 제외</span>
+                </div>
+
+                <div class="target-input-card">
+                  <label class="field__label" for="goal-shadow-input">따라 말하기 횟수</label>
+                  <div class="inline-unit">
+                    <input id="goal-shadow-input" name="shadow" type="number" class="input input--compact" min="0" value="20">
+                    <span>회</span>
+                  </div>
+                  <span class="field__hint">0이면 제외</span>
+                </div>
+
+                <label class="target-input-card target-input-card--check" for="goal-streak-input">
+                  <span class="field__label">매일 공부하기</span>
+                  <span class="check-row">
+                    <input id="goal-streak-input" name="streak" type="checkbox" checked>
+                    <span>기간 동안 하루도 빠짐없이 공부</span>
+                  </span>
+                  <span class="field__hint">듣기·말하기·퀴즈 중 1개 이상</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn--primary">목표 만들기</button>
+              <span id="goal-add-error" class="form-error" role="alert"></span>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card__header">
+            <h2 class="card__title">내 목표 목록</h2>
+            <span id="goals-total-count" class="muted-text"></span>
+          </div>
+          <div id="goals-list-slot"></div>
+        </section>
+      </section>
+
+      <!-- 탭 3: 표현장 -->
+      <section id="panel-expressions" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-expressions" hidden>
+        <section class="card quiz-launcher-card">
+          <div class="quiz-launcher__row">
+            <div>
+              <h2 class="card__title">표현 퀴즈</h2>
+              <p class="muted-text">서로 다른 날 연속 2번 맞히면 ‘외움’으로 기록돼요.</p>
+            </div>
+            <button type="button" id="start-quiz-btn" class="btn btn--accent">퀴즈 시작</button>
+          </div>
+          <p id="quiz-start-message" class="form-error" role="alert"></p>
+          <div id="quiz-stage-slot"></div>
+        </section>
+
+        <section class="card">
+          <div class="card__header">
+            <h2 class="card__title">표현 추가</h2>
+          </div>
+
+          <form id="expr-add-form" class="form-stack" novalidate>
+            <div class="form-row-2">
+              <div class="field">
+                <label class="field__label" for="expr-en-input">영어 표현</label>
+                <input id="expr-en-input" name="en" type="text" class="input" placeholder="예: go public" autocomplete="off">
+              </div>
+              <div class="field">
+                <label class="field__label" for="expr-ko-input">뜻</label>
+                <input id="expr-ko-input" name="ko" type="text" class="input" placeholder="예: 상장하다" autocomplete="off">
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label class="field__label" for="expr-note-input">메모 (선택)</label>
+                <input id="expr-note-input" name="note" type="text" class="input" placeholder="예문, 발음, 뉘앙스 메모" autocomplete="off">
+              </div>
+              <div class="field">
+                <label class="field__label" for="expr-video-select">연결할 영상</label>
+                <select id="expr-video-select" name="videoRef" class="input"></select>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn--primary">표현 추가</button>
+              <span id="expr-add-error" class="form-error" role="alert"></span>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card__header">
+            <h2 class="card__title">저장한 표현</h2>
+            <span id="expr-total-count" class="muted-text"></span>
+          </div>
+          <div id="expr-groups-slot"></div>
+        </section>
+      </section>
+
+      <!-- 탭 4: 기록 -->
+      <section id="panel-records" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-records" hidden>
+        <section class="card">
+          <div class="card__header">
+            <h2 class="card__title">최근 5주 공부 달력</h2>
+            <span id="records-calendar-range" class="muted-text"></span>
+          </div>
+          <div id="records-calendar-slot"></div>
+          <div class="calendar-legend" aria-hidden="true">
+            <span class="legend-item"><span class="legend-dot legend-dot--studied"></span>공부한 날</span>
+            <span class="legend-item"><span class="legend-dot legend-dot--today"></span>오늘</span>
+            <span class="legend-item"><span class="legend-dot legend-dot--empty"></span>기록 없음</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__header">
+            <h2 class="card__title">누적 통계</h2>
+          </div>
+          <div id="records-stats-slot" class="stats-grid"></div>
+        </section>
+
+        <section class="card">
+          <div class="card__header">
+            <h2 class="card__title">데이터 백업</h2>
+            <span class="muted-text">JSON 파일로 안전하게 보관하세요</span>
+          </div>
+          <div class="backup-actions">
+            <button type="button" id="backup-export-btn" class="btn btn--primary">JSON 내려받기</button>
+            <label class="btn btn--secondary file-btn" for="backup-import-input">
+              JSON 불러오기
+              <input id="backup-import-input" class="file-btn__input" type="file" accept=".json,application/json">
+            </label>
+          </div>
+          <p id="backup-message" class="backup-message" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- 목표 달성 축하 오버레이 -->
+  <div id="celebration-modal" class="celebration-backdrop" role="dialog" aria-modal="true" aria-labelledby="celebration-title" hidden>
+    <div class="celebration-card">
+      <div class="celebration-confetti" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="celebration-badge">목표 달성!</div>
+      <h2 id="celebration-title" class="celebration-title">축하해요! 목표를 해냈어요</h2>
+      <ul id="celebration-list" class="celebration-list"></ul>
+      <button type="button" id="celebration-close-btn" class="btn btn--primary">좋아요!</button>
+    </div>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <script src="engine.js" defer></script>
+  <script src="ui.js" defer></script>
+</body>
+</html>
