@@ -10,11 +10,11 @@
   'use strict';
 
   const { grid, economy, timing, visuals } = DATA;
-  const { cols, rows, cell, spawn, goal } = grid;
+  const { cols, rows, cell } = grid;
   const size = cols * rows;
   const index = (c, r) => r * cols + c;
-  const spawnCell = index(spawn.c, spawn.r);
-  const goalCell = index(goal.c, goal.r);
+  const cellOf = ({ c, r }) => index(c, r);
+  const copyPoints = points => points.map(point => ({ ...point }));
   const centerX = i => (i % cols + 0.5) * cell;
   const centerY = i => (Math.floor(i / cols) + 0.5) * cell;
   const coord = i => ({ c: i % cols, r: Math.floor(i / cols) });
@@ -56,7 +56,7 @@
     };
   }
 
-  function distanceField(occupied, extra = -1) {
+  function distanceField(occupied, goalCell, extra = -1) {
     const distance = new Int16Array(size).fill(-1);
     const queue = new Int16Array(size);
     distance[goalCell] = 0;
@@ -81,23 +81,22 @@
     return -1;
   }
 
-  function pathFrom(distance) {
+  function pathFrom(distance, spawnCell) {
     const path = [];
     for (let i = spawnCell; i !== -1; i = lowerNeighbor(distance, i)) path.push(coord(i));
     return path;
   }
 
-  function makeRocks(occupied, rng) {
+  function makeRocks(spawnCell, goalCell, { min, max }, rng) {
     const excluded = new Set([spawnCell, goalCell, ...adjacent[spawnCell], ...adjacent[goalCell]]);
     const candidates = Array.from({ length: size }, (_, i) => i).filter(i => {
       const { c, r } = coord(i);
       return !excluded.has(i) && !(r >= 5 && r <= 7 && c >= 1 && c <= 11);
     });
-    const wanted = grid.minRocks + Math.floor(rng() * (grid.maxRocks - grid.minRocks + 1));
+    const wanted = min + Math.floor(rng() * (max - min + 1));
     const rocks = [];
     while (rocks.length < wanted && candidates.length) {
       const i = candidates.splice(Math.floor(rng() * candidates.length), 1)[0];
-      occupied[i] = 1;
       rocks.push(coord(i));
     }
     return rocks;
@@ -120,23 +119,35 @@
   function createGame(config, seed) {
     const bonuses = readBonuses(config);
     const rng = seededRandom(seed);
+    const map = DATA.maps.find(map => map.id === config?.map) ?? DATA.maps[0];
+    const difficulty = typeof config?.difficulty === 'string' && Object.hasOwn(DATA.difficulties, config.difficulty)
+      ? DATA.difficulties[config.difficulty] : DATA.difficulties.normal;
+    const spawns = copyPoints(map.spawns);
+    const spawnCells = spawns.map(cellOf);
+    const goalCell = cellOf(map.goal);
+    const rocks = map.randomRocks ? makeRocks(spawnCells[0], goalCell, map.randomRocks, rng) : copyPoints(map.rocks);
     const occupied = new Uint8Array(size);
-    const rocks = makeRocks(occupied, rng);
-    const distance = distanceField(occupied);
+    for (const rock of rocks) occupied[cellOf(rock)] = 1;
+    const water = new Uint8Array(size);
+    for (const point of map.water) water[cellOf(point)] = 1;
+    const distance = distanceField(occupied, goalCell);
+    const paths = spawnCells.map(start => pathFrom(distance, start));
     const deck = Cards.newDeck(bonuses.startUnlocks);
     const mods = Cards.derive(deck, bonuses);
-    const gateHp = economy.gateHp + bonuses.gateHp + mods.gateHpAdd;
+    const gateHp = difficulty.gateHp + bonuses.gateHp + mods.gateHpAdd;
     const state = {
       phase: 'build', wave: 0, totalWaves: DATA.waves.length, clock: clockAt(0),
-      grid: { cols, rows, cell, spawn: { ...spawn }, goal: { ...goal }, rocks },
-      path: pathFrom(distance), gold: economy.startGold + bonuses.startGold,
-      gateHp, gateHpMax: gateHp, rerolls: economy.rerolls + bonuses.rerolls, deck,
+      map: map.id, difficulty: difficulty.id,
+      grid: { cols, rows, cell, spawn: spawns[0], spawns, goal: { ...map.goal }, rocks,
+        water: copyPoints(map.water), high: copyPoints(map.high) },
+      paths, path: paths[0], gold: economy.startGold + bonuses.startGold,
+      gateHp, gateHpMax: gateHp, rerolls: difficulty.baseRerolls + bonuses.rerolls, deck,
       towers: [], enemies: [], boss: null, projectiles: [], effects: [], hazards: [], telegraphs: [],
       cardOptions: [], stats: { kills: 0, leaks: 0, wavesCleared: 0, bossesDefeated: [],
         goldEarned: 0, synergies: { inferno: 0, snipe: 0, toll: 0 }, timeMs: 0 }
     };
     internals.set(state, { occupied, distance, rng, bonuses, mods, nextId: 1, wave: null,
-      oil: Array(size).fill(null), boss: null });
+      map, difficulty, spawnCells, goalCell, water, oil: Array(size).fill(null), boss: null });
     return state;
   }
 
@@ -144,9 +155,10 @@
     return state.phase === 'build' || state.phase === 'wave';
   }
 
-  function topology(state, game, distance = distanceField(game.occupied)) {
+  function topology(state, game, distance = distanceField(game.occupied, game.goalCell)) {
     game.distance = distance;
-    state.path = pathFrom(distance);
+    state.paths = game.spawnCells.map(start => pathFrom(distance, start));
+    state.path = state.paths[0];
     if (state.boss?.pattern === 'blink') {
       const boss = game.boss;
       if (blinkCell(game, boss.enemy, boss.type.blink.cells) !== boss.target.i) cancelPattern(state, boss);
@@ -154,8 +166,8 @@
   }
 
   function placementField(state, game, i) {
-    const distance = distanceField(game.occupied, i);
-    if (distance[spawnCell] < 0) return null;
+    const distance = distanceField(game.occupied, game.goalCell, i);
+    if (game.spawnCells.some(start => distance[start] < 0)) return null;
     for (const enemy of state.enemies) {
       if (!enemy.flying && distance[worldCell(enemy.x, enemy.y)] < 0) return null;
     }
@@ -167,15 +179,16 @@
       (worldCell(enemy.x, enemy.y) === i || movement.get(enemy)?.next === i));
   }
 
-  function isOccupied(game, i) {
-    return i === spawnCell || i === goalCell || game.occupied[i] !== 0;
+  function isEndpoint(game, i) {
+    return game.spawnCells.includes(i) || i === game.goalCell;
   }
 
   function checkPlacement(state, game, c, r, towerId) {
     if (!buildPhase(state)) return { reason: 'phase' };
     if (!inBounds(c, r)) return { reason: 'bounds' };
     const i = index(c, r);
-    if (isOccupied(game, i)) return { reason: 'occupied' };
+    if (isEndpoint(game, i) || game.occupied[i]) return { reason: 'occupied' };
+    if (game.water[i]) return { reason: 'terrain' };
     if (blockedByEnemy(state, i)) return { reason: 'enemy' };
     const distance = placementField(state, game, i);
     if (!distance) return { reason: 'blocked' };
@@ -190,16 +203,22 @@
     return { ok: reason === null, reason };
   }
 
-  function previewPath(state, c, r) {
-    if (!buildPhase(state) || !inBounds(c, r)) return state.path.map(p => ({ ...p }));
+  function previewPaths(state, c, r) {
+    if (!inBounds(c, r)) return state.paths.map(copyPoints);
     const game = internals.get(state);
     const i = index(c, r);
-    if (isOccupied(game, i) || blockedByEnemy(state, i) ||
-        (!state.enemies.length && !state.path.some(p => p.c === c && p.r === r))) {
-      return state.path.map(p => ({ ...p }));
+    if (isEndpoint(game, i)) return null;
+    // Preview the hypothetical obstacle even on water or a cell reserved by an enemy.
+    if (!buildPhase(state) || game.occupied[i] ||
+        (!state.enemies.length && !state.paths.some(path => path.some(p => p.c === c && p.r === r)))) {
+      return state.paths.map(copyPoints);
     }
     const distance = placementField(state, game, i);
-    return distance ? pathFrom(distance) : null;
+    return distance ? game.spawnCells.map(start => pathFrom(distance, start)) : null;
+  }
+
+  function previewPath(state, c, r) {
+    return previewPaths(state, c, r)?.[0] ?? null;
   }
 
   function place(state, c, r, kind) {
@@ -209,7 +228,8 @@
     const uid = game.nextId++;
     const invested = towerTypes.get(kind).cost;
     state.gold -= invested;
-    state.towers.push({ uid, kind, c, r, level: 1, invested, cooldownMs: 0, disabledMs: 0, angle: 0 });
+    const high = state.grid.high.some(p => p.c === c && p.r === r);
+    state.towers.push({ uid, kind, c, r, high, level: 1, invested, cooldownMs: 0, disabledMs: 0, angle: 0 });
     game.occupied[index(c, r)] = 1;
     topology(state, game, distance);
     return { ok: true, reason: null, events: [{ type: 'place', uid, kind, c, r }] };
@@ -247,20 +267,31 @@
     return { ok: true, refund, events: [{ type: 'sell', uid, refund }] };
   }
 
+  function waveGroups(state) {
+    const groups = DATA.waves[state.wave] ?? [];
+    const last = groups.at(-1);
+    const extra = internals.get(state).difficulty.extraEliteWaves.includes(state.wave + 1);
+    if (!extra || !last || last.elite) return groups;
+    const result = groups.slice(0, -1);
+    if (last.count > 1) result.push({ ...last, count: last.count - 1 });
+    result.push({ ...last, count: 1, elite: true });
+    return result;
+  }
+
   function wavePreview(state) {
-    return (DATA.waves[state.wave] ?? []).map(({ kind, count, elite }) =>
+    return waveGroups(state).map(({ kind, count, elite }) =>
       ({ kind, count, elite: Boolean(elite), boss: Object.hasOwn(DATA.bosses, kind) }));
   }
 
   function startWave(state) {
     if (state.phase !== 'build' || state.wave >= state.totalWaves) return false;
     const game = internals.get(state);
-    const groups = DATA.waves[state.wave];
+    const groups = waveGroups(state);
     state.clock = clockAt(state.wave);
     state.wave++;
     state.phase = 'wave';
     game.wave = { groups, group: 0, remaining: groups[0]?.count ?? 0,
-      spawnMs: timing.firstSpawnMs, started: false };
+      spawnMs: timing.firstSpawnMs, spawned: 0, started: false };
     return true;
   }
 
@@ -289,10 +320,14 @@
     return true;
   }
 
-  function spawnEnemy(state, game, kind, events, hpMul = 1, elite = false, parent = null) {
+  function wetOnWater(game, enemy) {
+    if (!enemy.flying && game.water[worldCell(enemy.x, enemy.y)]) enemy.wetMs = Math.max(enemy.wetMs, 500);
+  }
+
+  function spawnEnemy(state, game, kind, events, hpMul = 1, elite = false, parent = null, spawnCell = game.spawnCells[0]) {
     const isBoss = Object.hasOwn(DATA.bosses, kind);
     const type = isBoss ? DATA.bosses[kind] : DATA.enemies[kind];
-    const maxHp = type.hp * hpMul * (elite ? DATA.elite.hpMul : 1);
+    const maxHp = type.hp * hpMul * game.map.hpMul * game.difficulty.hpMul * (elite ? DATA.elite.hpMul : 1);
     const enemy = {
       id: game.nextId++, kind, x: parent?.x ?? centerX(spawnCell),
       y: parent?.y ?? centerY(spawnCell), hp: maxHp, maxHp,
@@ -307,6 +342,7 @@
       slows: [], slowPct: 0, healMs: type.heal?.intervalMs ?? 0, burnTime: 0, synergyTimes: {}
     });
     state.enemies.push(enemy);
+    wetOnWater(game, enemy);
     if (elite) events.push({ type: 'elite', kind });
     if (isBoss) {
       state.boss = { id: enemy.id, kind, name: type.name, hp: maxHp, maxHp, pattern: null, enraged: false };
@@ -321,7 +357,10 @@
     wave.spawnMs -= dt;
     while (wave.group < wave.groups.length && wave.spawnMs <= 0) {
       const group = wave.groups[wave.group];
-      spawnEnemy(state, game, group.kind, events, group.hpMul, Boolean(group.elite));
+      const ordinal = Object.hasOwn(DATA.bosses, group.kind) ? Math.max(0, Math.floor(state.wave / 5) - 1) : wave.spawned;
+      const start = game.spawnCells[ordinal % game.spawnCells.length];
+      spawnEnemy(state, game, group.kind, events, group.hpMul, Boolean(group.elite), null, start);
+      wave.spawned++;
       wave.spawnMs += group.intervalMs;
       if (--wave.remaining === 0) {
         wave.group++;
@@ -340,7 +379,8 @@
 
   // Return true on arrival. Ground movement finishes its current segment before reading the field again.
   function moveEnemy(enemy, route, game, dt, held) {
-    let travel = held ? 0 : route.type.speed * game.mods.enemySpeedMul *
+    const goalCell = game.goalCell;
+    let travel = held ? 0 : route.type.speed * game.difficulty.speedMul * game.mods.enemySpeedMul *
       (1 - route.slowPct) * dt / 1000;
     if (enemy.flying) {
       const dx = centerX(goalCell) - enemy.x;
@@ -352,6 +392,7 @@
       route.remaining = distance - travel;
       return false;
     }
+    if (game.water[worldCell(enemy.x, enemy.y)]) travel *= DATA.terrain.waterSpeedMul;
     while (true) {
       if (route.next < 0) {
         if (route.cell === goalCell) return true;
@@ -392,7 +433,7 @@
     let next = from;
     for (let count = 0; count < steps; count++) {
       const lower = lowerNeighbor(game.distance, next);
-      if (lower < 0 || lower === goalCell) break;
+      if (lower < 0 || lower === game.goalCell) break;
       next = lower;
     }
     return next === from ? -1 : next;
@@ -441,12 +482,12 @@
 
   function summonAllies(state, game, enemy, summon, events) {
     const route = movement.get(enemy);
-    const canSpawnIn = i => i >= 0 && i !== goalCell && game.distance[i] >= 0;
+    const canSpawnIn = i => i >= 0 && i !== game.goalCell && game.distance[i] >= 0;
     let from = route.cell;
     let to = route.next;
     if (to < 0 || game.distance[to] < 0 || (!canSpawnIn(from) && !canSpawnIn(to))) {
       const here = worldCell(enemy.x, enemy.y);
-      from = canSpawnIn(here) ? here : adjacent[here]?.find(canSpawnIn) ?? spawnCell;
+      from = canSpawnIn(here) ? here : adjacent[here]?.find(canSpawnIn) ?? game.spawnCells[0];
       to = lowerNeighbor(game.distance, from);
     }
 
@@ -466,6 +507,7 @@
       const offset = first + i * spacing;
       ally.x = fromX + dx * offset / cell;
       ally.y = fromY + dy * offset / cell;
+      wetOnWater(game, ally);
       const allyRoute = movement.get(ally);
       allyRoute.cell = from;
       allyRoute.next = to;
@@ -489,6 +531,7 @@
       const route = movement.get(enemy);
       enemy.x = target.x;
       enemy.y = target.y;
+      wetOnWater(game, enemy);
       route.cell = target.i;
       route.next = -1;
       route.remaining = game.distance[target.i] * cell;
@@ -503,7 +546,7 @@
     }
     cancelPattern(state, boss);
     boss.patternIndex = (boss.patternIndex + 1) % type.patterns.length;
-    boss.restMs = type.restMs * (state.boss.enraged ? type.enrage.intervalMul : 1);
+    boss.restMs = type.restMs * game.difficulty.bossRestMul * (state.boss.enraged ? type.enrage.intervalMul : 1);
   }
 
   function tickBoss(state, game, dt, events) {
@@ -655,7 +698,7 @@
         continue;
       }
       const route = movement.get(enemy);
-      const gold = Math.floor(route.gold * game.mods.goldMul * (enemy.elite ? DATA.elite.goldMul : 1));
+      const gold = Math.floor(route.gold * game.mods.goldMul * (enemy.elite ? DATA.elite.goldMul : 1) * game.difficulty.goldMul);
       state.gold += gold;
       state.stats.goldEarned += gold;
       state.stats.kills++;
@@ -695,8 +738,10 @@
           break;
         }
       } else {
-        if (!enemy.flying && game.oil[worldCell(enemy.x, enemy.y)]) {
-          enemy.oiledMs = Math.max(enemy.oiledMs, timing.oilContactMs);
+        if (!enemy.flying) {
+          const here = worldCell(enemy.x, enemy.y);
+          if (game.oil[here]) enemy.oiledMs = Math.max(enemy.oiledMs, timing.oilContactMs);
+          wetOnWater(game, enemy);
         }
         enemies[kept++] = enemy;
       }
@@ -788,6 +833,9 @@
   }
 
   function fireTower(state, game, tower, stats, events) {
+    if (tower.high) {
+      stats = { ...stats, range: stats.range + DATA.terrain.highRange, damage: stats.damage * DATA.terrain.highDamageMul };
+    }
     const kind = tower.kind;
     const hitsAir = towerTypes.get(kind).hitsAir;
     const x = (tower.c + 0.5) * cell;
@@ -903,5 +951,5 @@
     return events;
   }
 
-  return { createGame, step, canPlace, previewPath, place, upgrade, sell, startWave, pickCard, rerollCards, wavePreview };
+  return { createGame, step, canPlace, previewPaths, previewPath, place, upgrade, sell, startWave, pickCard, rerollCards, wavePreview };
 });

@@ -23,12 +23,201 @@
     occupied: '이미 점유된 칸입니다.',
     enemy: '적이 있는 칸에는 지을 수 없습니다.',
     blocked: '길을 막을 수 없습니다.',
+    terrain: '물길에는 지을 수 없습니다.',
     gold: '냥이 부족합니다.',
     locked: '아직 해금되지 않은 탑입니다.',
     phase: '지금은 지을 수 없습니다.',
     max: '이미 최고 단계입니다.',
     unknown: '탑을 찾을 수 없습니다.'
   };
+
+  // 2막 코어·저장 호환 어댑터 (codex/grok 동시 작업 중 미구현 함수 대체 한 곳에 모음)
+  var FALLBACK_DIFFS = [
+    { id: 'normal', name: '보통', rewardMul: 1 },
+    { id: 'hard', name: '험한 밤', rewardMul: 1.5 },
+    { id: 'nightmare', name: '백귀야행', rewardMul: 2 }
+  ];
+
+  var V2 = {
+    getMaps: function () {
+      var data = window.DG && window.DG.DATA;
+      if (data && Array.isArray(data.maps) && data.maps.length > 0) return data.maps;
+      var grid = (data && data.grid) || {};
+      return [{
+        id: 'gate',
+        name: '정문 앞 마당',
+        tier: '초급',
+        description: '성문 앞 너른 마당. 돌담과 탑으로 길을 비틀어 막는다.',
+        spawns: [grid.spawn || { c: 0, r: 6 }],
+        goal: grid.goal || { c: 12, r: 6 },
+        rocks: [],
+        randomRocks: { min: grid.minRocks || 4, max: grid.maxRocks || 6 },
+        water: [],
+        high: [],
+        hpMul: 1,
+        board: 'board'
+      }];
+    },
+    getMapById: function (mapId) {
+      var list = V2.getMaps();
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === mapId) return list[i];
+      }
+      return list[0];
+    },
+    getDifficulties: function () {
+      var meta = window.DG && window.DG.Meta;
+      if (meta && Array.isArray(meta.DIFFICULTIES) && meta.DIFFICULTIES.length > 0) {
+        return meta.DIFFICULTIES;
+      }
+      return FALLBACK_DIFFS;
+    },
+    getDiffById: function (diffId) {
+      var list = V2.getDifficulties();
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === diffId) return list[i];
+      }
+      return list[0];
+    },
+    getCoreDiff: function (diffId) {
+      var data = window.DG && window.DG.DATA;
+      var diffs = data && data.difficulties;
+      if (Array.isArray(diffs)) {
+        for (var i = 0; i < diffs.length; i++) {
+          if (diffs[i] && diffs[i].id === diffId) return diffs[i];
+        }
+      } else if (diffs && typeof diffs === 'object' && diffs[diffId]) {
+        return diffs[diffId];
+      }
+      if (diffId === 'normal') {
+        var econ = (data && data.economy) || {};
+        return { gateHp: econ.gateHp || 20, hpMul: 1, speedMul: 1, goldMul: 1, baseRerolls: econ.rerolls != null ? econ.rerolls : 1 };
+      }
+      return null;
+    },
+    getTerrain: function () {
+      var t = window.DG && window.DG.DATA && window.DG.DATA.terrain;
+      return {
+        waterSpeedMul: (t && typeof t.waterSpeedMul === 'number') ? t.waterSpeedMul : 0.85,
+        highRange: (t && typeof t.highRange === 'number') ? t.highRange : 1,
+        highDamageMul: (t && typeof t.highDamageMul === 'number') ? t.highDamageMul : 1.15
+      };
+    },
+    isUnlocked: function (sv, mapId, diffId) {
+      if (window.DG && DG.Meta && typeof DG.Meta.isUnlocked === 'function') {
+        return !!DG.Meta.isUnlocked(sv, mapId, diffId);
+      }
+      return mapId === 'gate' && diffId === 'normal';
+    },
+    lockReason: function (sv, mapId, diffId) {
+      if (window.DG && DG.Meta && typeof DG.Meta.lockReason === 'function') {
+        return DG.Meta.lockReason(sv, mapId, diffId);
+      }
+      return V2.isUnlocked(sv, mapId, diffId) ? null : '이전 단계를 먼저 깨야 열립니다.';
+    },
+    stars: function (result) {
+      if (window.DG && DG.Meta && typeof DG.Meta.stars === 'function') {
+        return DG.Meta.stars(result);
+      }
+      return result && result.won ? 1 : 0;
+    },
+    runReward: function (result, sv) {
+      var r = (typeof sv !== 'undefined')
+        ? DG.Meta.runReward(result, sv)
+        : DG.Meta.runReward(result);
+      if (typeof r === 'number') return { coins: r, firstClear: false };
+      return {
+        coins: (r && typeof r.coins === 'number') ? r.coins : 0,
+        firstClear: !!(r && r.firstClear)
+      };
+    },
+    setLast: function (sv, mapId, diffId) {
+      if (window.DG && DG.Meta && typeof DG.Meta.setLast === 'function') {
+        return DG.Meta.setLast(sv, mapId, diffId);
+      }
+      return sv;
+    },
+    getLast: function (sv) {
+      if (sv && sv.last && sv.last.map && sv.last.difficulty) {
+        return { map: sv.last.map, difficulty: sv.last.difficulty };
+      }
+      return { map: 'gate', difficulty: 'normal' };
+    },
+    getPaths: function (st) {
+      if (!st) return [];
+      if (Array.isArray(st.paths) && st.paths.length > 0) return st.paths;
+      return Array.isArray(st.path) ? [st.path] : [];
+    },
+    previewPaths: function (st, c, r) {
+      if (window.DG && typeof DG.previewPaths === 'function') {
+        return DG.previewPaths(st, c, r);
+      }
+      var p = DG.previewPath(st, c, r);
+      return p ? [p] : null;
+    },
+    sumPathsLen: function (paths) {
+      if (!Array.isArray(paths)) return 0;
+      var total = 0;
+      for (var i = 0; i < paths.length; i++) {
+        if (Array.isArray(paths[i])) total += paths[i].length;
+      }
+      return total;
+    },
+    getMapStars: function (sv, mapId, diffId) {
+      var rec = sv && sv.maps && sv.maps[mapId] && sv.maps[mapId][diffId];
+      var s = rec && typeof rec.stars === 'number' ? Math.floor(rec.stars) : 0;
+      return s < 0 ? 0 : (s > 3 ? 3 : s);
+    },
+    getTotalStars: function (sv) {
+      var meta = window.DG && window.DG.Meta;
+      var mapIds = (meta && Array.isArray(meta.MAP_IDS) && meta.MAP_IDS.length > 0)
+        ? meta.MAP_IDS
+        : V2.getMaps().map(function (m) { return m.id; });
+      var diffs = V2.getDifficulties();
+      var earned = 0;
+      for (var i = 0; i < mapIds.length; i++) {
+        for (var j = 0; j < diffs.length; j++) {
+          earned += V2.getMapStars(sv, mapIds[i], diffs[j].id);
+        }
+      }
+      var maxStars = Math.max(36, mapIds.length * diffs.length * 3);
+      return { earned: earned, max: maxStars };
+    }
+  };
+
+  function hasBatchim(str) {
+    if (!str || typeof str !== 'string') return false;
+    var code = str.charCodeAt(str.length - 1);
+    if (code < 0xAC00 || code > 0xD7A3) return false;
+    return ((code - 0xAC00) % 28) !== 0;
+  }
+
+  function formatStarsGlyph(count) {
+    var n = Math.max(0, Math.min(3, count || 0));
+    var out = '';
+    for (var i = 0; i < 3; i++) out += i < n ? '★' : '☆';
+    return out;
+  }
+
+  function formatMul(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return '1';
+    return String(Math.round(v * 100) / 100);
+  }
+
+  function createLockSvg() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.verticalAlign = '-2px';
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('fill', 'currentColor');
+    path.setAttribute('d', 'M5 7V5a3 3 0 0 1 6 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm2 0h2V5a1 1 0 0 0-2 0v2z');
+    svg.appendChild(path);
+    return svg;
+  }
 
   var CARD_KIND_LABEL = {
     unlock: '해금',
@@ -57,26 +246,30 @@
     var ids = [
       'app', 'game-canvas',
       'screen-missing', 'missing-message', 'missing-list',
-      'screen-title', 'title-best', 'title-coins', 'title-runs',
+      'screen-title', 'title-best', 'title-stars', 'title-coins', 'title-runs',
       'btn-start', 'btn-shop', 'btn-title-mute',
+      'screen-stage', 'stage-total-stars', 'btn-stage-shop', 'btn-stage-back',
+      'stage-map-grid', 'stage-selected-name', 'stage-selected-tier',
+      'stage-diff-list', 'stage-diff-summary', 'stage-lock-note', 'stage-footer-hint',
+      'btn-stage-deploy',
       'screen-shop', 'shop-coins', 'shop-grid', 'shop-feedback',
       'btn-shop-close', 'btn-shop-start',
-      'hud-layer', 'hud-top', 'hud-clock', 'hud-wave', 'hud-gold',
+      'hud-layer', 'hud-top', 'hud-clock', 'hud-wave', 'hud-stage-badge', 'hud-gold',
       'hud-gate-text', 'hud-gate-fill', 'btn-speed', 'btn-mute', 'btn-pause',
       'play-overlays', 'boss-bar', 'boss-name', 'boss-hp-text', 'boss-hp-fill',
       'banner-box', 'banner-tag', 'banner-text', 'toast-box',
       'control-dock', 'confirm-bar', 'confirm-title', 'confirm-detail',
       'btn-confirm-place', 'btn-confirm-cancel',
       'tower-inspector', 'insp-icon', 'insp-name', 'insp-level', 'insp-meta',
-      'insp-stats', 'insp-reason', 'btn-insp-close', 'btn-upgrade', 'btn-sell',
+      'insp-high-bonus', 'insp-stats', 'insp-reason', 'btn-insp-close', 'btn-upgrade', 'btn-sell',
       'tower-bar-wrap', 'tower-bar', 'path-len-label', 'relic-strip',
       'wave-box', 'wave-preview', 'btn-next-wave', 'btn-next-wave-label',
       'screen-cards', 'cards-list', 'btn-reroll', 'reroll-count',
       'screen-pause', 'btn-resume', 'btn-pause-restart', 'btn-pause-title',
-      'screen-result', 'result-seal', 'result-title', 'result-quote',
+      'screen-result', 'result-seal', 'result-stage-info', 'result-title', 'result-stars', 'result-quote',
       'res-waves', 'res-kills', 'res-synergy', 'res-bosses',
-      'res-reward', 'res-total-coins',
-      'btn-retry', 'btn-result-shop', 'btn-result-title'
+      'res-reward', 'res-first-clear', 'res-total-coins', 'res-unlocks',
+      'btn-retry', 'btn-result-stage', 'btn-result-shop', 'btn-result-title'
     ];
     for (var i = 0; i < ids.length; i++) {
       dom[ids[i]] = document.getElementById(ids[i]);
@@ -92,12 +285,21 @@
   var cachedMods = null;
   var cachedDeckSig = '';
 
-  var screen = 'title'; // 'title' | 'shop' | 'game'
+  var screen = 'title'; // 'title' | 'stage' | 'shop' | 'game'
   var shopReturnTo = 'title';
+  var currentMapId = 'gate';
+  var currentDiffId = 'normal';
+  var stageSelectedMap = 'gate';
+  var stageSelectedDiff = 'normal';
   var paused = false;
   var speed = 1;
+  var lastBgmMode = 'normal';
   var runRecorded = false;
   var lastRunReward = 0;
+  var lastRunFirstClear = false;
+  var lastRunFirstBonus = 0;
+  var lastRunStars = 0;
+  var lastRunUnlocks = [];
 
   // 짓기·선택 UI 상태
   var selectedTowerId = null;     // 탑 막대에서 고른 탑 id
@@ -127,10 +329,11 @@
   var hudCache = {
     clock: '',
     wave: '',
+    stageBadge: '',
     gold: -1,
     gateText: '',
     gatePct: -1,
-    pathLen: -1,
+    pathSig: '',
     phase: '',
     unlockedSig: '',
     relicsSig: '',
@@ -198,6 +401,7 @@
     var overlays = [
       dom['screen-missing'],
       dom['screen-title'],
+      dom['screen-stage'],
       dom['screen-shop'],
       dom['screen-cards'],
       dom['screen-pause'],
@@ -292,17 +496,31 @@
     return cachedMods;
   }
 
-  function getTowerRange(kind, level) {
+  function isCellHigh(st, c, r) {
+    var high = st && st.grid && st.grid.high;
+    if (!Array.isArray(high)) return false;
+    for (var i = 0; i < high.length; i++) {
+      if (high[i].c === c && high[i].r === r) return true;
+    }
+    return false;
+  }
+
+  function getTowerRange(kind, level, isHigh) {
+    var base = 0;
     var mods = getMods();
     if (mods && mods.towers && mods.towers[kind]) {
       var lv = mods.towers[kind][(level || 1) - 1];
-      if (lv && typeof lv.range === 'number') return lv.range;
+      if (lv && typeof lv.range === 'number') base = lv.range;
+    } else {
+      var spec = getTowerSpec(kind);
+      if (spec && spec.levels && spec.levels[(level || 1) - 1]) {
+        base = spec.levels[(level || 1) - 1].range || 0;
+      }
     }
-    var spec = getTowerSpec(kind);
-    if (spec && spec.levels && spec.levels[(level || 1) - 1]) {
-      return spec.levels[(level || 1) - 1].range || 0;
+    if (base > 0 && isHigh && kind !== 'wall') {
+      base += V2.getTerrain().highRange;
     }
-    return 0;
+    return base;
   }
 
   function findTowerByCell(c, r) {
@@ -368,24 +586,25 @@
     var w = window.innerWidth;
     var h = window.innerHeight;
     var isPortrait = h > w;
+    var isNarrowLandscape = !isPortrait && h <= 460;
 
     dom['app'].classList.toggle('layout-portrait', isPortrait);
     dom['app'].classList.toggle('layout-landscape', !isPortrait);
 
-    var playRect = { x: 0, y: 0, w: w, h: h };
+    var playRect = { x: 0, y: 0, w: w, h: h, narrowLandscape: isNarrowLandscape };
     if (screen === 'game' && !dom['hud-layer'].classList.contains('hidden')) {
       var hudRect = dom['hud-top'].getBoundingClientRect();
       var dockRect = dom['control-dock'].getBoundingClientRect();
       var topY = hudRect.height || 0;
       if (isPortrait) {
         var availH = Math.max(80, h - topY - (dockRect.height || 0));
-        playRect = { x: 0, y: topY, w: w, h: availH };
+        playRect = { x: 0, y: topY, w: w, h: availH, narrowLandscape: false };
         dom['play-overlays'].style.top = topY + 'px';
         dom['play-overlays'].style.right = '0px';
         dom['play-overlays'].style.bottom = (dockRect.height || 0) + 'px';
       } else {
         var availW = Math.max(80, w - (dockRect.width || 0));
-        playRect = { x: 0, y: topY, w: availW, h: Math.max(80, h - topY) };
+        playRect = { x: 0, y: topY, w: availW, h: Math.max(80, h - topY), narrowLandscape: isNarrowLandscape };
         dom['play-overlays'].style.top = topY + 'px';
         dom['play-overlays'].style.right = (dockRect.width || 0) + 'px';
         dom['play-overlays'].style.bottom = '0px';
@@ -414,6 +633,22 @@
     dom['boss-hp-fill'].style.width = '0%';
   }
 
+  function syncBgmMode() {
+    var want = (
+      screen === 'game' &&
+      state &&
+      state.phase !== 'won' &&
+      state.phase !== 'lost' &&
+      !!state.boss
+    ) ? 'boss' : 'normal';
+    if (want !== lastBgmMode) {
+      lastBgmMode = want;
+      if (audio && typeof audio.setBgmMode === 'function') {
+        audio.setBgmMode(want);
+      }
+    }
+  }
+
   // 화면 전환
   function showTitleScreen() {
     screen = 'title';
@@ -424,6 +659,7 @@
     hoverCell = null;
     pendingCell = null;
     inspectorBodySig = '';
+    syncBgmMode();
     if (audio) {
       audio.setPaused(false);
       audio.stopBgm();
@@ -432,6 +668,7 @@
 
     dom['app'].setAttribute('data-screen', 'title');
     dom['screen-title'].classList.remove('hidden');
+    dom['screen-stage'].classList.add('hidden');
     dom['screen-shop'].classList.add('hidden');
     dom['hud-layer'].classList.add('hidden');
     dom['screen-cards'].classList.add('hidden');
@@ -446,9 +683,371 @@
 
   function renderTitleStats() {
     if (!save) return;
+    var starInfo = V2.getTotalStars(save);
     dom['title-best'].textContent = (save.best ? save.best.waves : 0) + '웨이브';
+    dom['title-stars'].textContent = '★ ' + starInfo.earned + '/' + starInfo.max;
     dom['title-coins'].textContent = String(save.coins || 0);
     dom['title-runs'].textContent = (save.runs || 0) + '회';
+  }
+
+  // 전장 고르기: 작은 판 미리보기(13x13) 그리기
+  function drawStageMinimap(cv, mapDef) {
+    var size = 130;
+    var cell = 10;
+    cv.width = size;
+    cv.height = size;
+    var mctx = cv.getContext('2d');
+
+    mctx.fillStyle = '#161b26';
+    mctx.fillRect(0, 0, size, size);
+
+    // 옅은 격자
+    mctx.strokeStyle = 'rgba(232, 224, 207, 0.08)';
+    mctx.lineWidth = 1;
+    mctx.beginPath();
+    for (var i = 1; i < 13; i++) {
+      var p = i * cell + 0.5;
+      mctx.moveTo(p, 0);
+      mctx.lineTo(p, size);
+      mctx.moveTo(0, p);
+      mctx.lineTo(size, p);
+    }
+    mctx.stroke();
+
+    // 물길
+    var water = Array.isArray(mapDef.water) ? mapDef.water : [];
+    for (var wi = 0; wi < water.length; wi++) {
+      var wx = water[wi].c * cell;
+      var wy = water[wi].r * cell;
+      mctx.fillStyle = '#25889e';
+      mctx.fillRect(wx + 0.5, wy + 0.5, cell - 1, cell - 1);
+      mctx.fillStyle = 'rgba(154, 232, 246, 0.5)';
+      mctx.fillRect(wx + 2, wy + 4, cell - 4, 1.5);
+    }
+
+    // 고지대
+    var high = Array.isArray(mapDef.high) ? mapDef.high : [];
+    for (var hi = 0; hi < high.length; hi++) {
+      var hx = high[hi].c * cell;
+      var hy = high[hi].r * cell;
+      mctx.fillStyle = '#4e4736';
+      mctx.fillRect(hx + 1, hy + 1, cell - 2, cell - 2);
+      mctx.strokeStyle = '#e2cb8c';
+      mctx.lineWidth = 1.5;
+      mctx.strokeRect(hx + 1.5, hy + 1.5, cell - 3, cell - 3);
+    }
+
+    // 고정 바위
+    var rocks = Array.isArray(mapDef.rocks) ? mapDef.rocks : [];
+    for (var ri = 0; ri < rocks.length; ri++) {
+      var rx = rocks[ri].c * cell;
+      var ry = rocks[ri].r * cell;
+      mctx.fillStyle = '#5c6472';
+      mctx.fillRect(rx + 1.5, ry + 1.5, cell - 3, cell - 3);
+      mctx.strokeStyle = '#9aa3b2';
+      mctx.lineWidth = 1;
+      mctx.strokeRect(rx + 1.5, ry + 1.5, cell - 3, cell - 3);
+    }
+
+    // 임의 바위(gate 등 고정 바위 없이 randomRocks만 있을 때 힌트 표시)
+    if (rocks.length === 0 && mapDef.randomRocks) {
+      var hints = [{ c: 4, r: 4 }, { c: 5, r: 8 }, { c: 7, r: 5 }, { c: 8, r: 8 }];
+      mctx.fillStyle = 'rgba(120, 128, 144, 0.42)';
+      for (var rh = 0; rh < hints.length; rh++) {
+        mctx.fillRect(hints[rh].c * cell + 2, hints[rh].r * cell + 2, cell - 4, cell - 4);
+      }
+    }
+
+    // 귀문(들)
+    var spawns = Array.isArray(mapDef.spawns) && mapDef.spawns.length > 0
+      ? mapDef.spawns
+      : [{ c: 0, r: 6 }];
+    for (var si = 0; si < spawns.length; si++) {
+      var sx = (spawns[si].c + 0.5) * cell;
+      var sy = (spawns[si].r + 0.5) * cell;
+      mctx.fillStyle = '#e04838';
+      mctx.beginPath();
+      mctx.arc(sx, sy, 4.2, 0, Math.PI * 2);
+      mctx.fill();
+      mctx.fillStyle = '#ffd9d2';
+      mctx.beginPath();
+      mctx.arc(sx, sy, 1.6, 0, Math.PI * 2);
+      mctx.fill();
+    }
+
+    // 성문
+    if (mapDef.goal) {
+      var gx = mapDef.goal.c * cell;
+      var gy = mapDef.goal.r * cell;
+      mctx.fillStyle = '#e4b854';
+      mctx.fillRect(gx + 1, gy + 1, cell - 2, cell - 2);
+      mctx.strokeStyle = '#fff3cf';
+      mctx.lineWidth = 1.2;
+      mctx.strokeRect(gx + 1.5, gy + 1.5, cell - 3, cell - 3);
+    }
+  }
+
+  function tierClassName(tier) {
+    if (tier === '고급') return 'tier-high';
+    if (tier === '중급') return 'tier-mid';
+    return 'tier-easy';
+  }
+
+  function ensureValidStageSelection() {
+    var maps = V2.getMaps();
+    var diffs = V2.getDifficulties();
+    var mapValid = false;
+    for (var i = 0; i < maps.length; i++) {
+      if (maps[i].id === stageSelectedMap && V2.isUnlocked(save, maps[i].id, 'normal')) {
+        mapValid = true;
+        break;
+      }
+    }
+    if (!mapValid) {
+      stageSelectedMap = maps[0].id;
+      for (var k = 0; k < maps.length; k++) {
+        if (V2.isUnlocked(save, maps[k].id, 'normal')) {
+          stageSelectedMap = maps[k].id;
+          break;
+        }
+      }
+    }
+    if (!V2.isUnlocked(save, stageSelectedMap, stageSelectedDiff)) {
+      stageSelectedDiff = diffs[0].id;
+      for (var d = 0; d < diffs.length; d++) {
+        if (V2.isUnlocked(save, stageSelectedMap, diffs[d].id)) {
+          stageSelectedDiff = diffs[d].id;
+          break;
+        }
+      }
+    }
+  }
+
+  function showStageScreen(useLast) {
+    screen = 'stage';
+    syncBgmMode();
+    if (useLast !== false) {
+      var last = V2.getLast(save);
+      stageSelectedMap = last.map;
+      stageSelectedDiff = last.difficulty;
+    }
+    ensureValidStageSelection();
+
+    dom['app'].setAttribute('data-screen', 'stage');
+    dom['screen-title'].classList.add('hidden');
+    dom['screen-shop'].classList.add('hidden');
+    dom['screen-result'].classList.add('hidden');
+    dom['screen-pause'].classList.add('hidden');
+    dom['screen-cards'].classList.add('hidden');
+    dom['hud-layer'].classList.add('hidden');
+    dom['screen-stage'].classList.remove('hidden');
+
+    renderStageScreen();
+    syncOverlayInert(dom['btn-stage-deploy']);
+    syncLayout();
+  }
+
+  function renderStageScreen(restoreFocus) {
+    var starInfo = V2.getTotalStars(save);
+    dom['stage-total-stars'].textContent = '★ ' + starInfo.earned + '/' + starInfo.max;
+
+    var maps = V2.getMaps();
+    var diffs = V2.getDifficulties();
+    var grid = dom['stage-map-grid'];
+    grid.innerHTML = '';
+
+    for (var i = 0; i < maps.length; i++) {
+      (function (m) {
+        var unlocked = V2.isUnlocked(save, m.id, 'normal');
+        var isSelected = unlocked && stageSelectedMap === m.id;
+
+        var card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'stage-map-card' + (isSelected ? ' selected' : '') + (unlocked ? '' : ' is-locked');
+        card.setAttribute('role', 'option');
+        card.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        card.setAttribute('data-map-id', m.id);
+        card.disabled = !unlocked;
+
+        var miniWrap = document.createElement('div');
+        miniWrap.className = 'stage-minimap-wrap';
+        var cv = document.createElement('canvas');
+        cv.className = 'stage-minimap';
+        drawStageMinimap(cv, m);
+        miniWrap.appendChild(cv);
+
+        if (!unlocked) {
+          var lockOv = document.createElement('div');
+          lockOv.className = 'stage-lock-overlay';
+          lockOv.appendChild(createLockSvg());
+          miniWrap.appendChild(lockOv);
+        }
+
+        var info = document.createElement('div');
+        info.className = 'stage-map-info';
+
+        var top = document.createElement('div');
+        top.className = 'stage-map-top';
+        var nameEl = document.createElement('strong');
+        nameEl.className = 'stage-map-name';
+        nameEl.textContent = m.name;
+        var tierEl = document.createElement('span');
+        tierEl.className = 'stage-tier-badge ' + tierClassName(m.tier);
+        tierEl.textContent = m.tier || '초급';
+        top.appendChild(nameEl);
+        top.appendChild(tierEl);
+
+        var descEl = document.createElement('p');
+        descEl.className = 'stage-map-desc';
+        descEl.textContent = m.description || '';
+
+        info.appendChild(top);
+        info.appendChild(descEl);
+
+        // 모든 맵 카드에 난이도별 별 줄 표시 (잠긴 맵은 흐리게 ☆☆☆ + 잠김 이유)
+        var starsRow = document.createElement('div');
+        starsRow.className = 'stage-map-stars';
+        for (var d = 0; d < diffs.length; d++) {
+          var df = diffs[d];
+          var diffOpen = unlocked && V2.isUnlocked(save, m.id, df.id);
+          var stCount = V2.getMapStars(save, m.id, df.id);
+          var grp = document.createElement('span');
+          grp.className = 'stage-star-group' + (diffOpen ? '' : ' is-locked-diff');
+          var lbl = document.createElement('span');
+          lbl.textContent = df.name;
+          var gl = document.createElement('span');
+          gl.className = 'stars-glyph';
+          gl.textContent = formatStarsGlyph(stCount);
+          grp.appendChild(lbl);
+          grp.appendChild(gl);
+          starsRow.appendChild(grp);
+        }
+        info.appendChild(starsRow);
+
+        if (!unlocked) {
+          var lockTxt = document.createElement('div');
+          lockTxt.className = 'stage-map-lock-reason';
+          lockTxt.appendChild(createLockSvg());
+          lockTxt.appendChild(document.createTextNode(' ' + (V2.lockReason(save, m.id, 'normal') || '잠김')));
+          info.appendChild(lockTxt);
+        }
+
+        card.appendChild(miniWrap);
+        card.appendChild(info);
+
+        if (unlocked) {
+          card.addEventListener('click', function () {
+            if (audio) audio.unlock();
+            stageSelectedMap = m.id;
+            ensureValidStageSelection();
+            renderStageScreen({ type: 'map', id: m.id });
+          });
+        }
+
+        grid.appendChild(card);
+      })(maps[i]);
+    }
+
+    // 선택된 맵 헤더 & 난이도 3개
+    var curMap = V2.getMapById(stageSelectedMap);
+    dom['stage-selected-name'].textContent = curMap.name;
+    dom['stage-selected-tier'].textContent = curMap.tier || '초급';
+    dom['stage-selected-tier'].className = 'stage-tier-badge ' + tierClassName(curMap.tier);
+
+    var diffList = dom['stage-diff-list'];
+    diffList.innerHTML = '';
+    var lockedNotes = [];
+
+    for (var di = 0; di < diffs.length; di++) {
+      (function (df) {
+        var open = V2.isUnlocked(save, stageSelectedMap, df.id);
+        var isSel = open && stageSelectedDiff === df.id;
+        var stCount = V2.getMapStars(save, stageSelectedMap, df.id);
+        var reason = open ? null : V2.lockReason(save, stageSelectedMap, df.id);
+        if (!open && reason) {
+          lockedNotes.push(df.name + ': ' + reason);
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'stage-diff-btn' + (isSel ? ' selected' : '') + (open ? '' : ' is-locked');
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
+        btn.setAttribute('data-diff-id', df.id);
+        btn.disabled = !open;
+        if (reason) btn.title = reason;
+
+        var nm = document.createElement('span');
+        nm.className = 'stage-diff-name';
+        if (!open) {
+          nm.appendChild(createLockSvg());
+          nm.appendChild(document.createTextNode(' '));
+        }
+        nm.appendChild(document.createTextNode(df.name));
+
+        var sub = document.createElement('span');
+        sub.className = 'stage-diff-sub';
+        sub.textContent = open ? formatStarsGlyph(stCount) : '잠김';
+
+        btn.appendChild(nm);
+        btn.appendChild(sub);
+
+        if (open) {
+          btn.addEventListener('click', function () {
+            if (audio) audio.unlock();
+            stageSelectedDiff = df.id;
+            renderStageScreen({ type: 'diff', id: df.id });
+          });
+        }
+
+        diffList.appendChild(btn);
+      })(diffs[di]);
+    }
+
+    // 고른 난이도 요약 한 줄 (DG.DATA.difficulties + DG.Meta.DIFFICULTIES에서 읽기)
+    var metaDiff = V2.getDiffById(stageSelectedDiff);
+    var coreDiff = V2.getCoreDiff(stageSelectedDiff);
+    var summaryParts = [];
+    if (coreDiff && typeof coreDiff.gateHp === 'number') {
+      summaryParts.push('성문 ' + coreDiff.gateHp);
+    }
+    if (coreDiff && typeof coreDiff.hpMul === 'number') {
+      summaryParts.push('적 체력 ×' + formatMul(coreDiff.hpMul));
+    }
+    var rewardMul = (metaDiff && typeof metaDiff.rewardMul === 'number') ? metaDiff.rewardMul : 1;
+    summaryParts.push('엽전 ×' + formatMul(rewardMul));
+    if (coreDiff && typeof coreDiff.baseRerolls === 'number' && coreDiff.baseRerolls === 0) {
+      summaryParts.push('기본 다시 뽑기 0');
+    }
+    dom['stage-diff-summary'].textContent = summaryParts.join(' · ');
+
+    var lockNoteEl = dom['stage-lock-note'];
+    lockNoteEl.innerHTML = '';
+    if (lockedNotes.length > 0) {
+      for (var ln = 0; ln < lockedNotes.length; ln++) {
+        var noteLine = document.createElement('div');
+        noteLine.textContent = lockedNotes[ln];
+        lockNoteEl.appendChild(noteLine);
+      }
+      lockNoteEl.classList.remove('hidden');
+    } else {
+      lockNoteEl.classList.add('hidden');
+    }
+
+    dom['btn-stage-deploy'].disabled = !V2.isUnlocked(save, stageSelectedMap, stageSelectedDiff);
+
+    if (restoreFocus && restoreFocus.id) {
+      var targetEl = restoreFocus.type === 'map'
+        ? grid.querySelector('[data-map-id="' + restoreFocus.id + '"]')
+        : diffList.querySelector('[data-diff-id="' + restoreFocus.id + '"]');
+      if (targetEl && !targetEl.disabled && typeof targetEl.focus === 'function') {
+        try {
+          targetEl.focus({ preventScroll: true });
+        } catch (e) {
+          try { targetEl.focus(); } catch (e2) {}
+        }
+      }
+    }
   }
 
   function showShopScreen(returnTo) {
@@ -456,6 +1055,7 @@
     screen = 'shop';
     dom['app'].setAttribute('data-screen', 'shop');
     dom['screen-title'].classList.add('hidden');
+    dom['screen-stage'].classList.add('hidden');
     dom['screen-result'].classList.add('hidden');
     dom['hud-layer'].classList.add('hidden');
     dom['screen-shop'].classList.remove('hidden');
@@ -541,18 +1141,32 @@
     }
   }
 
-  function startNewGame() {
+  function startNewGame(mapId, diffId) {
     if (audio) {
       audio.unlock();
       audio.setPaused(false);
+      if (lastBgmMode !== 'normal') {
+        lastBgmMode = 'normal';
+        if (typeof audio.setBgmMode === 'function') audio.setBgmMode('normal');
+      }
       audio.startBgm();
     }
+    if (typeof mapId === 'string' && mapId) currentMapId = mapId;
+    if (typeof diffId === 'string' && diffId) currentDiffId = diffId;
+
     currentBonuses = DG.Meta.bonuses(save);
-    state = DG.createGame({ bonuses: currentBonuses });
+    state = DG.createGame({ map: currentMapId, difficulty: currentDiffId, bonuses: currentBonuses });
+    if (state && state.map) currentMapId = state.map;
+    if (state && state.difficulty) currentDiffId = state.difficulty;
+
     cachedMods = null;
     cachedDeckSig = '';
     runRecorded = false;
     lastRunReward = 0;
+    lastRunFirstClear = false;
+    lastRunFirstBonus = 0;
+    lastRunStars = 0;
+    lastRunUnlocks = [];
     paused = false;
     speed = 1;
     // 새 판은 탑 미선택으로 시작해 더블클릭으로 원치 않는 짓기를 방지
@@ -574,10 +1188,11 @@
     // HUD 캐시 초기화
     hudCache.clock = '';
     hudCache.wave = '';
+    hudCache.stageBadge = '';
     hudCache.gold = -1;
     hudCache.gateText = '';
     hudCache.gatePct = -1;
-    hudCache.pathLen = -1;
+    hudCache.pathSig = '';
     hudCache.phase = '';
     hudCache.unlockedSig = '';
     hudCache.relicsSig = '';
@@ -591,6 +1206,7 @@
     screen = 'game';
     dom['app'].setAttribute('data-screen', 'game');
     dom['screen-title'].classList.add('hidden');
+    dom['screen-stage'].classList.add('hidden');
     dom['screen-shop'].classList.add('hidden');
     dom['screen-cards'].classList.add('hidden');
     dom['screen-pause'].classList.add('hidden');
@@ -629,7 +1245,7 @@
     updateSpeedButton();
   }
 
-  // 미리보기 계산 (반드시 DG.canPlace / DG.previewPath 사용, 냥 변화만으로 previewPath 재계산 금지)
+  // 미리보기 계산 (반드시 DG.canPlace / DG.previewPaths 사용, 냥 변화만으로 경로 재계산 금지)
   function getActivePreview(skipConfirmSync) {
     if (!state || !selectedTowerId) return null;
     if (state.phase !== 'build' && state.phase !== 'wave') return null;
@@ -640,7 +1256,7 @@
     if (!pendingCell && findTowerByCell(cell.c, cell.r)) return null;
 
     var towerCount = Array.isArray(state.towers) ? state.towers.length : 0;
-    var pathLen = Array.isArray(state.path) ? state.path.length : 0;
+    var pathLenSum = V2.sumPathsLen(V2.getPaths(state));
     var nowMs = performance.now ? performance.now() : Date.now();
     var sameTarget = !!(
       previewCache &&
@@ -648,7 +1264,7 @@
       previewCache.r === cell.r &&
       previewCache.towerId === selectedTowerId &&
       previewCache.towerCount === towerCount &&
-      previewCache.pathLen === pathLen &&
+      previewCache.pathLenSum === pathLenSum &&
       previewCache.phase === state.phase
     );
 
@@ -670,14 +1286,16 @@
       var nextOk = !!(nextCheck && nextCheck.ok);
       var nextReason = nextCheck ? nextCheck.reason : null;
 
-      // 적 이동 등으로 경로 유효성이 달라졌을 때만 previewPath 재계산 (냥 변화만으로는 재계산 안 함)
+      // 적 이동 등으로 경로 유효성이 달라졌을 때만 previewPaths 재계산 (냥 변화만으로는 재계산 안 함)
       var pathRelevantChange =
         (prevReason !== nextReason) &&
         !((prevReason === 'gold' && nextReason === null) || (prevReason === null && nextReason === 'gold'));
-      if (pathRelevantChange || (nextOk && !previewCache.path)) {
-        if (nextReason !== 'occupied' && nextReason !== 'bounds') {
-          previewCache.path = DG.previewPath(state, cell.c, cell.r);
+      if (pathRelevantChange || (nextOk && !previewCache.paths)) {
+        if (nextReason !== 'occupied' && nextReason !== 'bounds' && nextReason !== 'terrain') {
+          previewCache.paths = V2.previewPaths(state, cell.c, cell.r);
+          previewCache.path = previewCache.paths ? previewCache.paths[0] : null;
         } else {
+          previewCache.paths = null;
           previewCache.path = null;
         }
       }
@@ -688,10 +1306,11 @@
     }
 
     var check = DG.canPlace(state, cell.c, cell.r, selectedTowerId);
-    var path = null;
-    if (check && check.reason !== 'occupied' && check.reason !== 'bounds') {
-      path = DG.previewPath(state, cell.c, cell.r);
+    var paths = null;
+    if (check && check.reason !== 'occupied' && check.reason !== 'bounds' && check.reason !== 'terrain') {
+      paths = V2.previewPaths(state, cell.c, cell.r);
     }
+    var cellHigh = isCellHigh(state, cell.c, cell.r);
 
     lastWaveCanPlaceCheckMs = nowMs;
     previewCache = {
@@ -699,12 +1318,14 @@
       r: cell.r,
       towerId: selectedTowerId,
       canPlace: check,
-      path: path,
-      range: getTowerRange(selectedTowerId, 1),
+      paths: paths,
+      path: paths ? paths[0] : null,
+      isHigh: cellHigh,
+      range: getTowerRange(selectedTowerId, 1, cellHigh),
       gold: state.gold,
       phase: state.phase,
       towerCount: towerCount,
-      pathLen: pathLen
+      pathLenSum: pathLenSum
     };
     previewDirty = false;
     return previewCache;
@@ -834,7 +1455,8 @@
     dom['confirm-title'].textContent = (spec ? spec.name : selectedTowerId) + (spec ? ' · ' + spec.cost + '냥' : '');
 
     if (ok) {
-      var diff = (pv.path && state.path) ? (pv.path.length - state.path.length) : 0;
+      var curPaths = V2.getPaths(state);
+      var diff = (pv.paths && curPaths.length > 0) ? (V2.sumPathsLen(pv.paths) - V2.sumPathsLen(curPaths)) : 0;
       var diffText = diff > 0 ? ('경로 +' + diff + '칸 연장') : '경로 변화 없음';
       dom['confirm-detail'].textContent = diffText + ' · 같은 칸 다시 탭 또는 짓기';
       dom['confirm-detail'].classList.remove('blocked');
@@ -910,6 +1532,8 @@
       inspectorDisabledCache = false;
       inspectorReasonShown = false;
       panel.classList.add('hidden');
+      dom['insp-high-bonus'].classList.add('hidden');
+      dom['insp-high-bonus'].textContent = '';
       dom['insp-reason'].classList.add('hidden');
       dom['insp-reason'].textContent = '';
       dom['control-dock'].classList.remove('has-inspector');
@@ -919,8 +1543,9 @@
 
     var spec = getTowerSpec(tw.kind);
     var mods = getMods();
+    var isHigh = !!(tw.high && tw.kind !== 'wall');
     inspectorDisabledCache = tw.disabledMs > 0;
-    var bodySig = tw.uid + '|' + tw.kind + '|' + tw.level + '|' + (inspectorDisabledCache ? 1 : 0) + '|' + cachedDeckSig;
+    var bodySig = tw.uid + '|' + tw.kind + '|' + tw.level + '|' + (inspectorDisabledCache ? 1 : 0) + '|' + (isHigh ? 1 : 0) + '|' + cachedDeckSig;
 
     panel.classList.remove('hidden');
     dom['control-dock'].classList.add('has-inspector');
@@ -930,6 +1555,7 @@
       var lvData = (mods && mods.towers && mods.towers[tw.kind] && mods.towers[tw.kind][tw.level - 1])
         || (spec && spec.levels && spec.levels[tw.level - 1])
         || {};
+      var tr = V2.getTerrain();
 
       dom['insp-icon'].textContent = spec ? spec.icon : '?';
       dom['insp-name'].textContent = spec ? spec.name : tw.kind;
@@ -940,12 +1566,23 @@
       var statusText = inspectorDisabledCache ? ' · 저주(멈춤)' : '';
       dom['insp-meta'].textContent = (elemText ? elemText + ' · ' : '') + airText + statusText;
 
+      if (isHigh) {
+        var dmgPct = Math.round(((tr.highDamageMul || 1) - 1) * 100);
+        dom['insp-high-bonus'].textContent = '고지대: 사거리 +' + tr.highRange + ' · 피해 +' + dmgPct + '%';
+        dom['insp-high-bonus'].classList.remove('hidden');
+      } else {
+        dom['insp-high-bonus'].textContent = '';
+        dom['insp-high-bonus'].classList.add('hidden');
+      }
+
       var statsHtml = [];
       if (tw.kind === 'wall') {
         statsHtml.push('<div class="inspector-stat-item"><span>역할</span><strong>길 비틀기</strong></div>');
       } else {
-        statsHtml.push('<div class="inspector-stat-item"><span>피해</span><strong>' + Math.round((lvData.damage || 0) * 10) / 10 + '</strong></div>');
-        statsHtml.push('<div class="inspector-stat-item"><span>사거리</span><strong>' + (lvData.range || 0).toFixed(1) + '칸</strong></div>');
+        var effDmg = (lvData.damage || 0) * (isHigh ? tr.highDamageMul : 1);
+        var effRange = (lvData.range || 0) + (isHigh && (lvData.range || 0) > 0 ? tr.highRange : 0);
+        statsHtml.push('<div class="inspector-stat-item"><span>피해</span><strong>' + Math.round(effDmg * 10) / 10 + '</strong></div>');
+        statsHtml.push('<div class="inspector-stat-item"><span>사거리</span><strong>' + effRange.toFixed(1) + '칸</strong></div>');
         if (lvData.cooldownMs > 0) {
           statsHtml.push('<div class="inspector-stat-item"><span>공격</span><strong>' + (lvData.cooldownMs / 1000).toFixed(2) + '초</strong></div>');
         }
@@ -1121,23 +1758,57 @@
     }
   }
 
+  function computeNewUnlocks(beforeSave, afterSave) {
+    var maps = V2.getMaps();
+    var diffs = V2.getDifficulties();
+    var unlockedMsgs = [];
+    for (var i = 0; i < maps.length; i++) {
+      var m = maps[i];
+      for (var j = 0; j < diffs.length; j++) {
+        var d = diffs[j];
+        if (!V2.isUnlocked(beforeSave, m.id, d.id) && V2.isUnlocked(afterSave, m.id, d.id)) {
+          if (d.id === 'normal') {
+            unlockedMsgs.push(m.name + (hasBatchim(m.name) ? '이' : '가') + ' 열렸다');
+          } else {
+            unlockedMsgs.push(m.name + ' · ' + d.name + (hasBatchim(d.name) ? '이' : '가') + ' 열렸다');
+          }
+        }
+      }
+    }
+    return unlockedMsgs;
+  }
+
   // 결과 화면 (판마다 한 번만 DG.Meta.recordRun 호출)
   function showResultScreen() {
     if (!state) return;
+    syncBgmMode();
     var won = state.phase === 'won';
+    var mapId = state.map || currentMapId || 'gate';
+    var diffId = state.difficulty || currentDiffId || 'normal';
 
     if (!runRecorded) {
       var bossCount = (state.stats && Array.isArray(state.stats.bossesDefeated))
         ? state.stats.bossesDefeated.length
         : 0;
       var runResult = {
+        map: mapId,
+        difficulty: diffId,
         wavesCleared: state.stats ? state.stats.wavesCleared : 0,
         kills: state.stats ? state.stats.kills : 0,
         won: won,
-        bossesDefeated: bossCount
+        bossesDefeated: bossCount,
+        gateHp: Math.max(0, state.gateHp || 0),
+        gateHpMax: state.gateHpMax || 20
       };
-      lastRunReward = DG.Meta.runReward(runResult);
-      save = DG.Meta.recordRun(save, runResult);
+      var beforeSave = save;
+      var rewardInfo = V2.runReward(runResult, beforeSave);
+      var baseRewardInfo = V2.runReward(runResult);
+      lastRunReward = rewardInfo.coins;
+      lastRunFirstClear = rewardInfo.firstClear;
+      lastRunFirstBonus = Math.max(0, rewardInfo.coins - baseRewardInfo.coins);
+      lastRunStars = V2.stars(runResult);
+      save = DG.Meta.recordRun(beforeSave, runResult);
+      lastRunUnlocks = computeNewUnlocks(beforeSave, save);
       persistSave();
       runRecorded = true;
     }
@@ -1146,11 +1817,24 @@
     dom['screen-pause'].classList.add('hidden');
     dom['screen-result'].classList.remove('hidden');
 
+    var mapObj = V2.getMapById(mapId);
+    var diffObj = V2.getDiffById(diffId);
     dom['result-seal'].textContent = won ? '여명 · 승리' : '함락 · 패배';
+    dom['result-stage-info'].textContent = mapObj.name + ' · ' + diffObj.name;
     dom['result-title'].textContent = won ? '새벽이 밝았다' : '성문이 무너졌다';
     dom['result-quote'].textContent = won
       ? '새벽이 왔다. 성문은 무사하다.'
       : '성문이 무너졌다. 다음 밤을 준비하라.';
+
+    // 별 연출 (3칸, 획득한 별은 순차 등장)
+    var starsWrap = dom['result-stars'];
+    starsWrap.innerHTML = '';
+    for (var sIdx = 0; sIdx < 3; sIdx++) {
+      var sp = document.createElement('span');
+      sp.className = 'result-star' + (sIdx < lastRunStars ? ' earned' : '');
+      sp.textContent = sIdx < lastRunStars ? '★' : '☆';
+      starsWrap.appendChild(sp);
+    }
 
     var st = state.stats || {};
     var syn = st.synergies || {};
@@ -1168,7 +1852,30 @@
       ? bossList.map(getEnemyName).join(', ')
       : '없음';
     dom['res-reward'].textContent = '+' + lastRunReward + ' 엽전';
+
+    var firstBadge = dom['res-first-clear'];
+    if (lastRunFirstClear) {
+      firstBadge.textContent = lastRunFirstBonus > 0 ? ('첫 승리 +' + lastRunFirstBonus) : '첫 승리';
+      firstBadge.classList.remove('hidden');
+    } else {
+      firstBadge.textContent = '';
+      firstBadge.classList.add('hidden');
+    }
+
     dom['res-total-coins'].textContent = '(보유 ' + save.coins + ')';
+
+    var unlockBox = dom['res-unlocks'];
+    unlockBox.innerHTML = '';
+    if (lastRunUnlocks.length > 0) {
+      for (var ui = 0; ui < lastRunUnlocks.length; ui++) {
+        var line = document.createElement('div');
+        line.textContent = '★ ' + lastRunUnlocks[ui];
+        unlockBox.appendChild(line);
+      }
+      unlockBox.classList.remove('hidden');
+    } else {
+      unlockBox.classList.add('hidden');
+    }
 
     syncOverlayInert(dom['btn-retry']);
   }
@@ -1187,6 +1894,12 @@
     if (force || wStr !== hudCache.wave) {
       dom['hud-wave'].textContent = wStr;
       hudCache.wave = wStr;
+    }
+
+    var stageBadge = V2.getMapById(state.map || currentMapId).name + ' · ' + V2.getDiffById(state.difficulty || currentDiffId).name;
+    if (force || stageBadge !== hudCache.stageBadge) {
+      dom['hud-stage-badge'].textContent = stageBadge;
+      hudCache.stageBadge = stageBadge;
     }
 
     if (force || state.gold !== hudCache.gold) {
@@ -1213,10 +1926,15 @@
       hudCache.gatePct = gPct;
     }
 
-    var pLen = Array.isArray(state.path) ? state.path.length : 0;
-    if (force || pLen !== hudCache.pathLen) {
-      dom['path-len-label'].textContent = '경로 ' + pLen + '칸';
-      hudCache.pathLen = pLen;
+    var paths = V2.getPaths(state);
+    var pLens = [];
+    for (var pi = 0; pi < paths.length; pi++) {
+      pLens.push(Array.isArray(paths[pi]) ? paths[pi].length : 0);
+    }
+    var pSig = pLens.join('+');
+    if (force || pSig !== hudCache.pathSig) {
+      dom['path-len-label'].textContent = '경로 ' + (pSig || '0') + '칸';
+      hudCache.pathSig = pSig;
     }
 
     // 해금 목록 변경 시에만 탑 막대 재구성
@@ -1533,6 +2251,13 @@
   // 키보드 단축키
   function onKeyDown(e) {
     if (audio) audio.unlock();
+    if (screen === 'stage') {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        showTitleScreen();
+      }
+      return;
+    }
     if (screen !== 'game' || !state) return;
 
     var key = e.key;
@@ -1615,7 +2340,10 @@
 
   // 버튼 이벤트 바인딩
   function bindEvents() {
-    dom['btn-start'].addEventListener('click', startNewGame);
+    dom['btn-start'].addEventListener('click', function () {
+      if (audio) audio.unlock();
+      showStageScreen(true);
+    });
     dom['btn-shop'].addEventListener('click', function () {
       if (audio) audio.unlock();
       showShopScreen('title');
@@ -1628,6 +2356,19 @@
       updateMuteButtons();
     });
 
+    dom['btn-stage-back'].addEventListener('click', showTitleScreen);
+    dom['btn-stage-shop'].addEventListener('click', function () {
+      if (audio) audio.unlock();
+      showShopScreen('stage');
+    });
+    dom['btn-stage-deploy'].addEventListener('click', function () {
+      if (audio) audio.unlock();
+      if (!V2.isUnlocked(save, stageSelectedMap, stageSelectedDiff)) return;
+      save = V2.setLast(save, stageSelectedMap, stageSelectedDiff);
+      persistSave();
+      startNewGame(stageSelectedMap, stageSelectedDiff);
+    });
+
     dom['btn-shop-close'].addEventListener('click', function () {
       if (shopReturnTo === 'result' && state) {
         dom['screen-shop'].classList.add('hidden');
@@ -1637,11 +2378,16 @@
         dom['res-total-coins'].textContent = '(보유 ' + save.coins + ')';
         syncOverlayInert(dom['btn-retry']);
         syncLayout();
+      } else if (shopReturnTo === 'stage') {
+        showStageScreen(false);
       } else {
         showTitleScreen();
       }
     });
-    dom['btn-shop-start'].addEventListener('click', startNewGame);
+    dom['btn-shop-start'].addEventListener('click', function () {
+      if (audio) audio.unlock();
+      showStageScreen(true);
+    });
 
     dom['btn-speed'].addEventListener('click', function () {
       if (audio) audio.unlock();
@@ -1682,10 +2428,18 @@
     dom['btn-reroll'].addEventListener('click', rerollCards);
 
     dom['btn-resume'].addEventListener('click', function () { setPaused(false); });
-    dom['btn-pause-restart'].addEventListener('click', startNewGame);
+    dom['btn-pause-restart'].addEventListener('click', function () {
+      startNewGame(currentMapId, currentDiffId);
+    });
     dom['btn-pause-title'].addEventListener('click', showTitleScreen);
 
-    dom['btn-retry'].addEventListener('click', startNewGame);
+    dom['btn-retry'].addEventListener('click', function () {
+      startNewGame(currentMapId, currentDiffId);
+    });
+    dom['btn-result-stage'].addEventListener('click', function () {
+      if (audio) audio.unlock();
+      showStageScreen(true);
+    });
     dom['btn-result-shop'].addEventListener('click', function () { showShopScreen('result'); });
     dom['btn-result-title'].addEventListener('click', showTitleScreen);
 
@@ -1732,17 +2486,25 @@
       updateHud(false);
     }
 
+    syncBgmMode();
+
     if (renderer) {
-      renderer.updateVisuals(dtMs / 1000, state);
+      var showGrid = !!(
+        screen === 'game' &&
+        state &&
+        (selectedTowerId || pendingCell) &&
+        (state.phase === 'build' || state.phase === 'wave')
+      );
+      renderer.updateVisuals(dtMs / 1000, state, paused, showGrid);
 
       var overlay = null;
       if (screen === 'game' && state) {
         var selTw = findTowerByUid(selectedTowerUid);
         overlay = {
           preview: getActivePreview(),
-          showGrid: !!(selectedTowerId || pendingCell) && (state.phase === 'build' || state.phase === 'wave'),
+          showGrid: showGrid,
           selectedTower: selTw,
-          selectedRange: selTw ? getTowerRange(selTw.kind, selTw.level) : 0
+          selectedRange: selTw ? getTowerRange(selTw.kind, selTw.level, !!selTw.high) : 0
         };
       }
       renderer.render(state, overlay);

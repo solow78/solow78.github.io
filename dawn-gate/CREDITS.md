@@ -52,6 +52,11 @@
 - sci-fi-sounds/explosionCrunch_002.ogg ("Explosion crunch 3 (long, medium)", title by Patch) by Kenney (Kenney, https://kenney.nl/assets/sci-fi-sounds), licensed CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Changed by Patch: credit added to the Ogg comments (not re-encoded).
 - casino-audio/card-slide-1.ogg ("Card slide 1 (medium length, soft)", title by Patch) by Kenney (Kenney, https://kenney.nl/assets/casino-audio), licensed CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Changed by Patch: credit added to the Ogg comments (not re-encoded).
 
+## 배경음악 (2026-12-05, 사용자가 Suno로 생성)
+- 「Shadowed Courtroom」(`assets/sounds/bgm_night.ogg`, 평소) / 「Blood Moon Battle」(`assets/sounds/bgm_boss.ogg`, 보스) — 사용자가 Suno로 이 게임용으로 생성. Suno 무료 플랜으로 만든 곡은 비상업 이용만 가능하다 (공개 사이트는 비상업).
+- 기획자가 ffmpeg로 다듬음: 앞뒤 무음 자르기, 끝 4초를 처음 4초와 겹쳐 끊김 없이 반복되게, 음량 맞춤(-20·-19 LUFS), Ogg Vorbis로 변환, 파일 정보(만든 사람 이름·표지 그림) 지움. 원본 mp3는 `assets/배경음악/`(공개 사이트에 올리지 않음).
+- 예전 배경음악 「Apprehension」(`assets/sounds/bgm.ogg`, 아래 표)은 파일만 남아 있고 게임에서 쓰지 않는다.
+
 ## 그림 (codex)
 
 - `assets/art/*.png` (`spawn`, `gate`, `tower.*`, `enemy.*`, `boss.*`): codex 내장 image_gen으로 이 게임용으로 생성 (21장, 생성 요청 29회, 프롬프트는 `art-prompts.md`). 외부 에셋 없음.

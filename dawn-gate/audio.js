@@ -16,9 +16,20 @@
   var bgmDesired = false;
 
   // 에셋 오디오 상태
+  var BGM_VOLUME = 0.28;
+  var BGM_FADE_MS = 1000;
   var assetPools = Object.create(null); // key -> { src, failed, instances: HTMLAudioElement[] }
-  var bgmAudio = null;
-  var bgmFailed = false;
+  var bgmTracks = {
+    normal: { key: 'bgm', audio: null, src: null, failed: false },
+    boss:   { key: 'bgmBoss', audio: null, src: null, failed: false }
+  };
+  var bgmMode = 'normal';       // 요청된 모드 ('normal' | 'boss')
+  var activeBgmTrack = 'normal'; // 현재 실제 재생 중인 트랙 ('normal' | 'boss')
+  var bossNeedsReset = false;
+  var bgmReqId = 0;
+  var pendingBgmTarget = null;
+  var bgmFadeTimer = null;
+  var bgmFadeState = null;
 
   // 동시 재생 카운터 및 마지막 재생 시각
   var activeCounts = Object.create(null);
@@ -317,45 +328,334 @@
     incActive(key, Math.ceil(maxEndSec * 1000) + 10);
   }
 
-  function updateBgmPlayback() {
-    var shouldPlay = unlocked && !muted && !paused && bgmDesired;
-    var url = getAssetSoundUrl('bgm');
-    if (!url || bgmFailed) {
-      if (bgmAudio) {
-        try { bgmAudio.pause(); } catch (e) {}
+  function shouldPlayBgm() {
+    return unlocked && !muted && !paused && bgmDesired;
+  }
+
+  function stopBgmFade() {
+    if (bgmFadeTimer !== null) {
+      clearInterval(bgmFadeTimer);
+      bgmFadeTimer = null;
+    }
+    bgmFadeState = null;
+  }
+
+  function pauseTrack(mode) {
+    var tr = bgmTracks[mode];
+    if (!tr || !tr.audio) return;
+    try {
+      if (!tr.audio.paused) tr.audio.pause();
+    } catch (e) {}
+  }
+
+  function setTrackVolume(audioEl, vol) {
+    if (!audioEl) return;
+    var v = vol < 0 ? 0 : (vol > 1 ? 1 : vol);
+    try {
+      audioEl.volume = v;
+    } catch (e) {}
+  }
+
+  function isTrackPlaying(mode) {
+    var tr = bgmTracks[mode];
+    return !!(tr && tr.audio && !tr.failed && !tr.audio.paused);
+  }
+
+  function ensureBgmTrack(mode) {
+    var tr = bgmTracks[mode];
+    if (!tr) return null;
+    var url = getAssetSoundUrl(tr.key);
+    if (!url || tr.failed) return null;
+
+    if (tr.audio) {
+      return tr.audio;
+    }
+
+    try {
+      var a = new Audio(url);
+      a.loop = true;
+      a.preload = 'auto';
+      a.volume = 0;
+      a.addEventListener('error', function () {
+        tr.failed = true;
+        try { a.pause(); } catch (e) {}
+        if (mode === 'boss') {
+          handleBossTrackFailed();
+        }
+      });
+      tr.audio = a;
+      tr.src = url;
+      return a;
+    } catch (e) {
+      tr.failed = true;
+      return null;
+    }
+  }
+
+  function getEffectiveBgmMode() {
+    if (bgmMode === 'boss') {
+      var bossUrl = getAssetSoundUrl('bgmBoss');
+      if (bossUrl && !bgmTracks.boss.failed) {
+        return 'boss';
+      }
+    }
+    return 'normal';
+  }
+
+  function restoreNormalAfterBossFailure() {
+    stopBgmFade();
+    pendingBgmTarget = null;
+    pauseTrack('boss');
+    if (bgmTracks.boss.audio) setTrackVolume(bgmTracks.boss.audio, 0);
+    activeBgmTrack = 'normal';
+    if (!shouldPlayBgm()) return;
+
+    var normalAudio = ensureBgmTrack('normal');
+    if (!normalAudio) return;
+    setTrackVolume(normalAudio, BGM_VOLUME);
+    if (normalAudio.paused) {
+      var myReq = ++bgmReqId;
+      playTrackChecked(normalAudio, bgmTracks.normal, 'normal', myReq, null, null);
+    }
+  }
+
+  function handleBossTrackFailed() {
+    bgmReqId++;
+    restoreNormalAfterBossFailure();
+  }
+
+  function playTrackChecked(audioEl, track, mode, reqId, onConfirmed, onRejected) {
+    if (!audioEl) {
+      if (onRejected) onRejected(null);
+      return;
+    }
+    function handleConfirm() {
+      if (reqId !== bgmReqId || !shouldPlayBgm()) {
+        // 오래된 요청이 뒤늦게 완료된 경우, 현재 활성/목표 트랙이 아니면 즉시 정지
+        var keep = shouldPlayBgm() && (
+          activeBgmTrack === mode ||
+          pendingBgmTarget === mode ||
+          (bgmFadeState && (bgmFadeState.to === mode || bgmFadeState.from === mode))
+        );
+        if (!keep) {
+          pauseTrack(mode);
+          setTrackVolume(audioEl, 0);
+        }
+        return;
+      }
+      if (onConfirmed) onConfirmed();
+    }
+    function handleReject(err) {
+      if (err && err.name === 'NotSupportedError') {
+        track.failed = true;
+      }
+      if (reqId !== bgmReqId) return;
+      pauseTrack(mode);
+      setTrackVolume(audioEl, 0);
+      if (onRejected) onRejected(err);
+    }
+    try {
+      var p = audioEl.play();
+      if (p && typeof p.then === 'function') {
+        p.then(handleConfirm, handleReject);
+      } else {
+        handleConfirm();
+      }
+    } catch (e) {
+      handleReject(e);
+    }
+  }
+
+  function stepBgmFade() {
+    if (!bgmFadeState || bgmFadeState.reqId !== bgmReqId) {
+      stopBgmFade();
+      return;
+    }
+    if (!shouldPlayBgm()) {
+      stopBgmFade();
+      pauseTrack('normal');
+      pauseTrack('boss');
+      return;
+    }
+
+    var nowMs = performance.now ? performance.now() : Date.now();
+    var t = Math.min(1, Math.max(0, (nowMs - bgmFadeState.startMs) / bgmFadeState.durationMs));
+    var fromTr = bgmTracks[bgmFadeState.from];
+    var toTr = bgmTracks[bgmFadeState.to];
+
+    if (fromTr && fromTr.audio) {
+      setTrackVolume(fromTr.audio, bgmFadeState.fromStartVol * (1 - t));
+    }
+    if (toTr && toTr.audio) {
+      setTrackVolume(toTr.audio, bgmFadeState.toStartVol + (BGM_VOLUME - bgmFadeState.toStartVol) * t);
+    }
+
+    if (t >= 1) {
+      if (fromTr && fromTr.audio) {
+        setTrackVolume(fromTr.audio, 0);
+        pauseTrack(bgmFadeState.from);
+      }
+      if (toTr && toTr.audio) {
+        setTrackVolume(toTr.audio, BGM_VOLUME);
+      }
+      stopBgmFade();
+    }
+  }
+
+  function startBgmCrossfade(fromMode, toMode) {
+    var toAudio = ensureBgmTrack(toMode);
+    if (!toAudio) {
+      if (toMode === 'boss') {
+        restoreNormalAfterBossFailure();
       }
       return;
     }
 
-    if (!bgmAudio || bgmAudio._dgSrc !== url) {
-      try {
-        bgmAudio = new Audio(url);
-        bgmAudio._dgSrc = url;
-        bgmAudio.loop = true;
-        bgmAudio.volume = 0.28;
-        bgmAudio.addEventListener('error', function () {
-          bgmFailed = true;
-        });
-      } catch (e) {
-        bgmFailed = true;
+    var fromTr = bgmTracks[fromMode];
+    var fromAudio = (fromTr && fromTr.audio && !fromTr.failed) ? fromTr.audio : null;
+
+    var myReq = ++bgmReqId;
+    stopBgmFade();
+    pendingBgmTarget = toMode;
+
+    // 진행 중이던 이전 교차가 멈췄다면 fromAudio는 새 곡 재생 확인 전까지 기존 음량 유지
+    if (fromAudio && !fromAudio.paused) {
+      var curFromVol = typeof fromAudio.volume === 'number' ? fromAudio.volume : BGM_VOLUME;
+      if (curFromVol <= 0.001) setTrackVolume(fromAudio, BGM_VOLUME);
+    }
+
+    if (toMode === 'boss') {
+      try { toAudio.currentTime = 0; } catch (e) {}
+      bossNeedsReset = false;
+    }
+
+    function beginConfirmedFade() {
+      if (myReq !== bgmReqId || !shouldPlayBgm()) return;
+      pendingBgmTarget = null;
+      activeBgmTrack = toMode;
+
+      // 이전 곡이 실제로 재생 중이 아니면 즉시 목표 곡을 정상 음량으로 재생
+      if (!fromAudio || fromAudio.paused) {
+        if (fromAudio) setTrackVolume(fromAudio, 0);
+        setTrackVolume(toAudio, BGM_VOLUME);
         return;
+      }
+
+      var fromStartVol = typeof fromAudio.volume === 'number' ? fromAudio.volume : BGM_VOLUME;
+      var toStartVol = typeof toAudio.volume === 'number' ? toAudio.volume : 0;
+
+      bgmFadeState = {
+        from: fromMode,
+        to: toMode,
+        startMs: performance.now ? performance.now() : Date.now(),
+        durationMs: BGM_FADE_MS,
+        fromStartVol: fromStartVol,
+        toStartVol: toStartVol,
+        reqId: myReq
+      };
+      bgmFadeTimer = setInterval(stepBgmFade, 30);
+    }
+
+    function handleCrossfadeReject() {
+      if (myReq !== bgmReqId) return;
+      pendingBgmTarget = null;
+      if (toMode === 'boss') {
+        restoreNormalAfterBossFailure();
+      } else if (fromAudio && !fromAudio.paused) {
+        activeBgmTrack = fromMode;
+        setTrackVolume(fromAudio, BGM_VOLUME);
       }
     }
 
-    if (shouldPlay) {
-      if (bgmAudio.paused) {
-        try {
-          var p = bgmAudio.play();
-          if (p && typeof p.catch === 'function') {
-            p.catch(function () {
-              // 자동재생 차단 또는 파일 누락
-            });
-          }
-        } catch (e) {}
-      }
-    } else if (!bgmAudio.paused) {
-      try { bgmAudio.pause(); } catch (e) {}
+    if (!toAudio.paused) {
+      beginConfirmedFade();
+      return;
     }
+
+    // 새 곡의 재생이 확인된 시점부터 교차 페이드 시작 (그동안 이전 곡 재생·음량 유지)
+    setTrackVolume(toAudio, 0);
+    playTrackChecked(toAudio, bgmTracks[toMode], toMode, myReq, beginConfirmedFade, handleCrossfadeReject);
+  }
+
+  function updateBgmPlayback() {
+    var shouldPlay = shouldPlayBgm();
+    var target = getEffectiveBgmMode();
+    var other = target === 'boss' ? 'normal' : 'boss';
+
+    if (!shouldPlay) {
+      bgmReqId++;
+      pendingBgmTarget = null;
+      stopBgmFade();
+      pauseTrack('normal');
+      pauseTrack('boss');
+      return;
+    }
+
+    // 진행 중인 교차 페이드 또는 대기 중인 재생이 현재 목표와 같으면 방해하지 않음 (클릭 unlock 등)
+    if ((bgmFadeState && bgmFadeState.to === target) || pendingBgmTarget === target) {
+      return;
+    }
+
+    // 현재 목표 곡이 이미 정상 음량으로 재생 중이고 반대 곡도 멈춰 있으면 그대로 유지
+    if (activeBgmTrack === target && isTrackPlaying(target) && !isTrackPlaying(other)) {
+      setTrackVolume(bgmTracks[target].audio, BGM_VOLUME);
+      return;
+    }
+
+    // 반대 곡이 현재 재생 중이면(예: NotAllowedError 이후 unlock 재시도) 끊지 않고 교차 페이드
+    if (isTrackPlaying(other)) {
+      startBgmCrossfade(other, target);
+      return;
+    }
+
+    var myReq = ++bgmReqId;
+    pendingBgmTarget = null;
+    stopBgmFade();
+    pauseTrack(other);
+    if (bgmTracks[other] && bgmTracks[other].audio) {
+      setTrackVolume(bgmTracks[other].audio, 0);
+    }
+
+    var audioEl = ensureBgmTrack(target);
+    if (!audioEl) {
+      if (target === 'boss') {
+        restoreNormalAfterBossFailure();
+      }
+      return;
+    }
+
+    if (target === 'boss' && bossNeedsReset) {
+      try { audioEl.currentTime = 0; } catch (e) {}
+      bossNeedsReset = false;
+    }
+
+    pendingBgmTarget = target;
+    setTrackVolume(audioEl, BGM_VOLUME);
+    if (!audioEl.paused) {
+      pendingBgmTarget = null;
+      activeBgmTrack = target;
+      return;
+    }
+
+    playTrackChecked(
+      audioEl,
+      bgmTracks[target],
+      target,
+      myReq,
+      function () {
+        if (myReq !== bgmReqId || !shouldPlayBgm()) return;
+        pendingBgmTarget = null;
+        activeBgmTrack = target;
+        setTrackVolume(audioEl, BGM_VOLUME);
+      },
+      function () {
+        if (myReq !== bgmReqId) return;
+        pendingBgmTarget = null;
+        if (target === 'boss') {
+          restoreNormalAfterBossFailure();
+        }
+      }
+    );
   }
 
   var api = {
@@ -402,6 +702,43 @@
     stopBgm: function () {
       bgmDesired = false;
       updateBgmPlayback();
+    },
+
+    setBgmMode: function (mode) {
+      var nextMode = mode === 'boss' ? 'boss' : 'normal';
+      if (nextMode === bgmMode) return;
+      bgmMode = nextMode;
+      if (nextMode === 'boss') {
+        bossNeedsReset = true;
+      }
+
+      var nextEffective = getEffectiveBgmMode();
+      var prevEffective = activeBgmTrack;
+
+      if (!shouldPlayBgm()) {
+        bgmReqId++;
+        pendingBgmTarget = null;
+        stopBgmFade();
+        pauseTrack('normal');
+        pauseTrack('boss');
+        return;
+      }
+
+      // 이전 교차 페이드가 진행 중이거나 대기 중이던 상태에서 되돌아오는 경우도 현재 재생 중인 곡 기준으로 처리
+      if (prevEffective !== nextEffective) {
+        startBgmCrossfade(prevEffective, nextEffective);
+      } else {
+        // 예: 보스 곡이 거절·대기 중이었고 activeBgmTrack이 'normal'인데 'normal'로 복귀한 경우
+        bgmReqId++;
+        pendingBgmTarget = null;
+        stopBgmFade();
+        var other = nextEffective === 'boss' ? 'normal' : 'boss';
+        pauseTrack(other);
+        if (bgmTracks[other] && bgmTracks[other].audio) {
+          setTrackVolume(bgmTracks[other].audio, 0);
+        }
+        updateBgmPlayback();
+      }
     },
 
     play: function (key, volume) {

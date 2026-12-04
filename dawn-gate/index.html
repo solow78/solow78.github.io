@@ -12,6 +12,8 @@
   <script src="meta.js" defer></script>
   <script src="game-core.js" defer></script>
   <script src="audio.js" defer></script>
+  <script src="rigs.js" defer></script>
+  <script src="decor.js" defer></script>
   <script src="render.js" defer></script>
   <script src="ui.js" defer></script>
 </head>
@@ -48,6 +50,11 @@
           </div>
           <div class="stat-divider"></div>
           <div class="stat-cell">
+            <span class="stat-label">모은 별</span>
+            <strong id="title-stars" class="stat-value gold-text">★ 0/36</strong>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-cell">
             <span class="stat-label">보유 엽전</span>
             <strong id="title-coins" class="stat-value gold-text">0</strong>
           </div>
@@ -71,6 +78,45 @@
       </div>
     </section>
 
+    <!-- 전장 고르기 화면 -->
+    <section id="screen-stage" class="overlay-screen hidden" aria-label="전장 고르기">
+      <div class="ink-panel modal-panel stage-panel">
+        <header class="modal-header stage-header">
+          <div>
+            <div class="modal-eyebrow">전장 선택 · 난이도</div>
+            <h2 class="brush-title modal-title">전장 고르기</h2>
+          </div>
+          <div class="shop-header-right">
+            <div class="coin-pill stage-star-pill">
+              <span class="coin-label">별</span>
+              <strong id="stage-total-stars" class="gold-text">★ 0/36</strong>
+            </div>
+            <button id="btn-stage-shop" type="button" class="btn btn-secondary btn-compact">진영 강화</button>
+            <button id="btn-stage-back" type="button" class="btn btn-ghost btn-compact">돌아가기</button>
+          </div>
+        </header>
+
+        <div class="stage-body">
+          <div id="stage-map-grid" class="stage-map-grid" role="listbox" aria-label="전장 목록"></div>
+
+          <div class="stage-diff-panel">
+            <div class="stage-diff-head">
+              <strong id="stage-selected-name" class="stage-selected-name brush-title">정문 앞 마당</strong>
+              <span id="stage-selected-tier" class="stage-tier-badge tier-easy">초급</span>
+            </div>
+            <div id="stage-diff-list" class="stage-diff-list" role="radiogroup" aria-label="난이도 선택"></div>
+            <div id="stage-diff-summary" class="stage-diff-summary">성문 20 · 적 체력 ×1 · 엽전 ×1</div>
+            <div id="stage-lock-note" class="stage-lock-note hidden" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <footer class="modal-footer stage-footer">
+          <span id="stage-footer-hint" class="shop-feedback">고른 전장과 난이도는 출정 시 자동 기억됩니다.</span>
+          <button id="btn-stage-deploy" type="button" class="btn btn-primary btn-large">출정</button>
+        </footer>
+      </div>
+    </section>
+
     <!-- 진영 강화 상점 -->
     <section id="screen-shop" class="overlay-screen hidden" aria-label="진영 강화 상점">
       <div class="ink-panel modal-panel shop-panel">
@@ -90,7 +136,7 @@
         <div id="shop-grid" class="shop-grid"></div>
         <footer class="modal-footer">
           <span id="shop-feedback" class="shop-feedback">강화는 즉시 저장되며 다음 출정부터 적용됩니다.</span>
-          <button id="btn-shop-start" type="button" class="btn btn-primary">바로 출정</button>
+          <button id="btn-shop-start" type="button" class="btn btn-primary">전장 고르기</button>
         </footer>
       </div>
     </section>
@@ -105,6 +151,7 @@
             <span class="hud-mini-label">야경</span>
             <strong id="hud-wave" class="hud-wave">0/20</strong>
           </div>
+          <div id="hud-stage-badge" class="hud-stage-badge" title="현재 전장과 난이도">정문 앞 마당 · 보통</div>
         </div>
 
         <div class="hud-group hud-res-group">
@@ -152,54 +199,57 @@
 
       <!-- 사이드(가로) / 하단(세로) 제어 패널 -->
       <aside id="control-dock" class="control-dock">
-        <!-- 모바일/미리보기 확정 바 (빈 칸 미리보기 고정 시 표시) -->
-        <div id="confirm-bar" class="dock-section confirm-bar hidden">
-          <div class="confirm-info">
-            <strong id="confirm-title" class="confirm-title"></strong>
-            <span id="confirm-detail" class="confirm-detail"></span>
-          </div>
-          <div class="confirm-actions">
-            <button id="btn-confirm-place" type="button" class="btn btn-primary btn-compact">짓기</button>
-            <button id="btn-confirm-cancel" type="button" class="btn btn-ghost btn-compact">취소</button>
-          </div>
-        </div>
-
-        <!-- 선택된 탑 정보 창 -->
-        <div id="tower-inspector" class="dock-section tower-inspector hidden">
-          <div class="inspector-head">
-            <div class="inspector-title-wrap">
-              <span id="insp-icon" class="tower-glyph"></span>
-              <div>
-                <div class="inspector-name-row">
-                  <strong id="insp-name" class="inspector-name"></strong>
-                  <span id="insp-level" class="inspector-level"></span>
-                </div>
-                <div id="insp-meta" class="inspector-meta"></div>
-              </div>
+        <div id="dock-scroll" class="dock-scroll">
+          <!-- 모바일/미리보기 확정 바 (빈 칸 미리보기 고정 시 표시) -->
+          <div id="confirm-bar" class="dock-section confirm-bar hidden">
+            <div class="confirm-info">
+              <strong id="confirm-title" class="confirm-title"></strong>
+              <span id="confirm-detail" class="confirm-detail"></span>
             </div>
-            <button id="btn-insp-close" type="button" class="btn btn-ghost btn-close-sm" aria-label="정보 닫기">✕</button>
+            <div class="confirm-actions">
+              <button id="btn-confirm-place" type="button" class="btn btn-primary btn-compact">짓기</button>
+              <button id="btn-confirm-cancel" type="button" class="btn btn-ghost btn-compact">취소</button>
+            </div>
           </div>
-          <div id="insp-stats" class="inspector-stats"></div>
-          <div id="insp-reason" class="inspector-reason hidden" aria-live="polite"></div>
-          <div class="inspector-actions">
-            <button id="btn-upgrade" type="button" class="btn btn-primary btn-compact">강화 (U)</button>
-            <button id="btn-sell" type="button" class="btn btn-danger btn-compact">판매 (S)</button>
+
+          <!-- 선택된 탑 정보 창 -->
+          <div id="tower-inspector" class="dock-section tower-inspector hidden">
+            <div class="inspector-head">
+              <div class="inspector-title-wrap">
+                <span id="insp-icon" class="tower-glyph"></span>
+                <div>
+                  <div class="inspector-name-row">
+                    <strong id="insp-name" class="inspector-name"></strong>
+                    <span id="insp-level" class="inspector-level"></span>
+                  </div>
+                  <div id="insp-meta" class="inspector-meta"></div>
+                </div>
+              </div>
+              <button id="btn-insp-close" type="button" class="btn btn-ghost btn-close-sm" aria-label="정보 닫기">✕</button>
+            </div>
+            <div id="insp-high-bonus" class="inspector-high-bonus hidden"></div>
+            <div id="insp-stats" class="inspector-stats"></div>
+            <div id="insp-reason" class="inspector-reason hidden" aria-live="polite"></div>
+            <div class="inspector-actions">
+              <button id="btn-upgrade" type="button" class="btn btn-primary btn-compact">강화 (U)</button>
+              <button id="btn-sell" type="button" class="btn btn-danger btn-compact">판매 (S)</button>
+            </div>
           </div>
+
+          <!-- 탑 고르기 막대 -->
+          <div id="tower-bar-wrap" class="dock-section tower-bar-wrap">
+            <div class="dock-label-row">
+              <span class="dock-label">방어 시설</span>
+              <span id="path-len-label" class="path-len-label">경로 0칸</span>
+            </div>
+            <div id="tower-bar" class="tower-bar" role="toolbar" aria-label="탑 선택"></div>
+          </div>
+
+          <!-- 보유 유물 간략 표시 (가로 화면 공간 있을 때) -->
+          <div id="relic-strip" class="dock-section relic-strip hidden" aria-label="보유 유물"></div>
         </div>
 
-        <!-- 탑 고르기 막대 -->
-        <div id="tower-bar-wrap" class="dock-section tower-bar-wrap">
-          <div class="dock-label-row">
-            <span class="dock-label">방어 시설</span>
-            <span id="path-len-label" class="path-len-label">경로 0칸</span>
-          </div>
-          <div id="tower-bar" class="tower-bar" role="toolbar" aria-label="탑 선택"></div>
-        </div>
-
-        <!-- 보유 유물 간략 표시 (가로 화면 공간 있을 때) -->
-        <div id="relic-strip" class="dock-section relic-strip hidden" aria-label="보유 유물"></div>
-
-        <!-- 다음 웨이브 안내 및 시작 버튼 -->
+        <!-- 다음 웨이브 안내 및 시작 버튼 (가로에서 고정 하단 슬롯) -->
         <div id="wave-box" class="dock-section wave-box">
           <div id="wave-preview" class="wave-preview"></div>
           <button id="btn-next-wave" type="button" class="btn btn-primary wave-btn">
@@ -243,8 +293,12 @@
     <!-- 결과 화면 (승리/패배) -->
     <section id="screen-result" class="overlay-screen hidden" aria-label="전투 결과">
       <div class="ink-panel result-panel">
-        <div id="result-seal" class="seal-tag">결산</div>
+        <div class="result-top-tags">
+          <div id="result-seal" class="seal-tag">결산</div>
+          <span id="result-stage-info" class="result-stage-info">정문 앞 마당 · 보통</span>
+        </div>
         <h2 id="result-title" class="brush-title result-title"></h2>
+        <div id="result-stars" class="result-stars" aria-label="획득한 별"></div>
         <p id="result-quote" class="result-quote"></p>
 
         <div class="result-grid">
@@ -269,11 +323,15 @@
         <div class="result-reward">
           <span>획득한 엽전</span>
           <strong id="res-reward" class="gold-text reward-num">+0</strong>
+          <span id="res-first-clear" class="first-clear-badge hidden"></span>
           <span id="res-total-coins" class="reward-total">(보유 0)</span>
         </div>
 
+        <div id="res-unlocks" class="result-unlocks hidden" aria-live="polite"></div>
+
         <div class="result-actions">
           <button id="btn-retry" type="button" class="btn btn-primary btn-large">다시 하기</button>
+          <button id="btn-result-stage" type="button" class="btn btn-secondary btn-large">전장 고르기</button>
           <button id="btn-result-shop" type="button" class="btn btn-secondary btn-large">진영 강화</button>
           <button id="btn-result-title" type="button" class="btn btn-ghost btn-large">타이틀로</button>
         </div>
