@@ -1740,6 +1740,7 @@
         var selTw = findTowerByUid(selectedTowerUid);
         overlay = {
           preview: getActivePreview(),
+          showGrid: !!(selectedTowerId || pendingCell) && (state.phase === 'build' || state.phase === 'wave'),
           selectedTower: selTw,
           selectedRange: selTw ? getTowerRange(selTw.kind, selTw.level) : 0
         };

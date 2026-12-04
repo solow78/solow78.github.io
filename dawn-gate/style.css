@@ -1,5 +1,12 @@
 /* 새벽까지 : 성문 수비 — 수묵화 톤 & PC/모바일 반응형 스타일 */
 
+@font-face {
+  font-family: 'GowunBatangLocal';
+  src: url('fonts/GowunBatang-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   --bg-ink: #0c0e14;
   --bg-night: #121622;
@@ -28,7 +35,7 @@
   --border-ink: rgba(232, 224, 207, 0.18);
   --border-strong: rgba(232, 224, 207, 0.36);
 
-  --font-brush: "Gungsuh", "Batang", "Nanum Myeongjo", "AppleMyungjo", "Noto Serif KR", Georgia, "Times New Roman", serif;
+  --font-brush: 'GowunBatangLocal', "Gungsuh", "Batang", "Nanum Myeongjo", "AppleMyungjo", "Noto Serif KR", Georgia, "Times New Roman", serif;
   --font-ui: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system, sans-serif;
 
   --hud-h: 50px;
@@ -208,8 +215,9 @@ button:focus-visible {
 .btn-large {
   min-height: 48px;
   padding: 10px 24px;
-  font-size: 15px;
-  letter-spacing: 0.08em;
+  font-family: var(--font-brush);
+  font-size: 16px;
+  letter-spacing: 0.1em;
 }
 
 .btn-compact {
@@ -1053,6 +1061,9 @@ button:focus-visible {
   width: 100%;
   min-height: 46px;
   justify-content: space-between;
+  font-family: var(--font-brush);
+  font-size: 15px;
+  letter-spacing: 0.08em;
 }
 
 .key-hint {

@@ -3,6 +3,11 @@ window.DG_ASSETS = {
   images: {
     ground: 'assets/ground_stony_dirt.jpg',
     rock: 'assets/rock_dark.png',
+    board: 'assets/art/board.jpg',
+    'rock.1': 'assets/art/rock_1.png',
+    'rock.2': 'assets/art/rock_2.png',
+    'rock.3': 'assets/art/rock_3.png',
+    frame: 'assets/art/frame.png',
     'spawn': 'assets/art/spawn.png',
     'gate': 'assets/art/gate.png',
     'tower.wall': 'assets/art/tower_wall.png',

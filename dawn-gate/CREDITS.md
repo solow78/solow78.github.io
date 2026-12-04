@@ -55,3 +55,7 @@
 ## 그림 (codex)
 
 - `assets/art/*.png` (`spawn`, `gate`, `tower.*`, `enemy.*`, `boss.*`): codex 내장 image_gen으로 이 게임용으로 생성 (21장, 생성 요청 29회, 프롬프트는 `art-prompts.md`). 외부 에셋 없음.
+
+## 글꼴
+
+- 고운바탕 (Gowun Batang) — SIL Open Font License 1.1 — github.com/google/fonts (`fonts/GowunBatang-Bold.ttf`, 라이선스 전문 `fonts/OFL.txt`)
