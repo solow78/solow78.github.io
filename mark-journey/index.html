@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>마가복음 예수님 이동경로 지도</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <div class="title-block">
+        <p class="eyebrow">1세기 이스라엘 · 신약 회복역 지명 기준</p>
+        <h1 class="site-title">마가복음 예수님 이동경로 지도</h1>
+        <p class="site-subtitle">마가복음의 기록 순서를 따라 머무신 곳과 이동 경로를 살펴봅니다.</p>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="지도 및 재생 조작">
+      <div class="toolbar-group">
+        <label class="control-label" for="chapter-select">장 선택</label>
+        <select id="chapter-select" class="chapter-select">
+          <option value="">전체</option>
+        </select>
+      </div>
+
+      <div class="toolbar-group">
+        <span class="control-label">지도 보기</span>
+        <div id="view-buttons" class="view-buttons" role="group" aria-label="지도 보기 전환">
+          <button type="button" class="view-btn is-active" data-view="all" aria-pressed="true">전체</button>
+          <button type="button" class="view-btn" data-view="galilee" aria-pressed="false">갈릴리 바다 주변</button>
+          <button type="button" class="view-btn" data-view="jerusalem" aria-pressed="false">예루살렘 주변</button>
+        </div>
+      </div>
+
+      <div class="toolbar-group playback-group" role="group" aria-label="순서 이동 및 재생">
+        <button type="button" id="btn-prev" class="ctrl-btn" aria-label="이전 장소">← 이전</button>
+        <button type="button" id="btn-play" class="ctrl-btn ctrl-btn-primary" aria-pressed="false">재생</button>
+        <button type="button" id="btn-next" class="ctrl-btn" aria-label="다음 장소">다음 →</button>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <section class="map-column" aria-label="1세기 이스라엘 지도">
+        <div class="map-frame">
+          <p class="map-error" role="alert" hidden></p>
+          <svg id="map" class="map-svg" role="img" aria-label="마가복음 예수님 이동경로 지도"></svg>
+        </div>
+        <section id="legend" class="card legend-card" aria-label="지도 범례"></section>
+      </section>
+
+      <aside class="side-column" aria-label="장소 상세 정보와 이동 순서">
+        <section id="info-card" class="card info-card" aria-live="polite"></section>
+        <section class="card list-card" aria-label="이동 순서 목록">
+          <div class="list-header">
+            <h2 class="section-heading">기록 순서 목록</h2>
+            <p class="keyboard-hint">키보드: ←/→ 이동 · 스페이스 재생</p>
+          </div>
+          <ol id="stop-list" class="stop-list"></ol>
+        </section>
+      </aside>
+    </main>
+
+    <footer id="notes" class="card notes-card" aria-label="일러두기와 출처"></footer>
+  </div>
+
+  <script src="data/geo.js"></script>
+  <script src="data/mark.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

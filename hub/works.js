@@ -176,6 +176,21 @@
       "date": "2026-12-01",
       "order": 12,
       "note": ""
+    },
+    {
+      "id": "mark-journey",
+      "title": "마가복음 예수님 이동경로 지도",
+      "label": "MARK JOURNEY",
+      "category": "study",
+      "summary": "회복역 마가복음 순서대로 예수님이 머무신 곳과 이동 경로를 1세기 지도에서 따라가요.",
+      "tags": [
+        "성경",
+        "지도"
+      ],
+      "url": "../mark-journey/index.html",
+      "date": "2026-12-05",
+      "order": 14,
+      "note": ""
     }
   ];
   if (typeof module !== 'undefined' && module.exports) module.exports = { HUB_SITE, HUB_WORKS };
